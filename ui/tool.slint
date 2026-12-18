@@ -1,3 +1,4 @@
+import { PluginRow, PluginCenter } from "plugins.slint";
 import { Badge } from "group-icon.slint";
 import { Theme, Scheme } from "controls.slint";
 import { Dialogs } from "dialogs.slint";
@@ -24,6 +25,9 @@ export component ToolWindow inherits Window {
     in property <[color]> colors;
     in property <[Partition]> groups;
     in property <string> message;
+    in property <[PluginRow]> plugins;
+    in property <string> plugin-status;
+    in property <[int]> reminder-minutes;
     in property <string> update-status;
     in property <string> version;
     in property <bool> update-ready;
@@ -53,6 +57,7 @@ export component ToolWindow inherits Window {
         assign(id) => {root.assign(id);}
     }
     if root.page == 6: Settings {
+        plugins:root.plugins;plugin-status:root.plugin-status;reminder-minutes:root.reminder-minutes;
         version:root.version;update-status:root.update-status;update-ready:root.update-ready;
         standalone: true; tab <=> root.tab; options: root.options; scale: root.scale;
         usage: root.usage; custom-palette: root.custom-palette;

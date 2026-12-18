@@ -2,6 +2,8 @@ name: Windows release
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'plugins/**'
   workflow_dispatch:
 permissions:
   contents: write

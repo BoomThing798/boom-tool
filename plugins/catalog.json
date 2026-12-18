@@ -1,0 +1,42 @@
+[
+  {
+    "api": 1,
+    "id": "monitor",
+    "version": "1.0.0",
+    "name": "系统监控",
+    "en": "System monitor",
+    "description": "CPU 和内存用量，超出阈值时高亮",
+    "hint": "CPU and RAM with load warnings",
+    "script": "#{ warning: if ram > 90 { 80 } else { 90 } }"
+  },
+  {
+    "api": 1,
+    "id": "todo",
+    "version": "1.0.0",
+    "name": "待办事项",
+    "en": "Tasks",
+    "description": "搜索标题、备注和日期，按时提醒",
+    "hint": "Search tasks, notes and dates, with alerts",
+    "script": "#{ minutes: [5, 10, 30, 60] }"
+  },
+  {
+    "api": 1,
+    "id": "clipboard",
+    "version": "1.0.0",
+    "name": "剪贴板",
+    "en": "Clipboard",
+    "description": "读取新复制的文本和图片，仅保留在内存",
+    "hint": "New text and images, in memory only",
+    "script": "#{ limit: 60 }"
+  },
+  {
+    "api": 1,
+    "id": "clock",
+    "version": "1.0.0",
+    "name": "时钟",
+    "en": "Clock",
+    "description": "本地日期和时间",
+    "hint": "Local time and date",
+    "script": "#{ value: time, detail: date }"
+  }
+]

@@ -8,15 +8,6 @@ use std::{
 };
 
 pub const ID: i64 = -2;
-pub fn panel() -> crate::Partition {
-    crate::Partition {
-        id: ID as i32,
-        title: crate::i18n::choose("待办事件", "Tasks").into(),
-        mapped: true,
-        pinned: true,
-        ..Default::default()
-    }
-}
 
 fn refresh(ui: &BoxWindow, db: &Storage) -> Outcome {
     let rows = db.todos(ui.get_todo_filter(), ui.get_todo_query().as_str())?;

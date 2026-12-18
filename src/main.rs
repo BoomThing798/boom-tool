@@ -2,11 +2,13 @@
 
 mod actions;
 mod catalog;
+mod clipboard;
 mod collection;
 mod desktop;
 mod desktop_layer;
 mod desktop_position;
 mod diagnostics;
+mod download;
 mod drag_preview;
 mod drop_jobs;
 mod drop_target;
@@ -18,6 +20,7 @@ mod loader;
 mod manager_paint;
 mod monitor;
 mod panels;
+mod plugins;
 mod preferences;
 mod public_restore;
 mod relocate;

@@ -1,0 +1,10 @@
+{
+  "api": 1,
+  "id": "counter",
+  "version": "1.1.0",
+  "name": "计数器",
+  "en": "Counter",
+  "description": "点击按钮累计次数，每十次开始新一组",
+  "hint": "Count in groups of ten",
+  "script": "#{ value: clicks.to_string(), detail: if english { \"Set \" + (clicks / 10 + 1).to_string() } else { \"第 \" + (clicks / 10 + 1).to_string() + \" 组\" }, button: \"+ 1\" }"
+}

@@ -1,12 +1,15 @@
 [package]
 name = "boom-tool"
-version = "0.6.0"
+version = "0.7.0"
 edition = "2024"
 rust-version = "1.90"
 description = "Boom 桌面图标整理"
 build = "build.rs"
 
 [dependencies]
+rhai = { version = "1.23", features = ["no_module", "no_function", "no_custom_syntax", "no_float", "no_time", "only_i64"] }
+clipboard-win = "5.5"
+serde = { version = "1", features = ["derive"] }
 sha2 = "0.10"
 semver = "1"
 serde_json = "1"

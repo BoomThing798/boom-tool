@@ -264,6 +264,7 @@ impl Runtime {
                 .map(|b| &b.ui),
         )?;
         self.sync(w, app)?;
+        app.plugins.tick(w, &self.boxes);
         Ok(())
     }
 }

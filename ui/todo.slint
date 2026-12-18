@@ -5,7 +5,7 @@ export struct TodoItem {
     due: string, lead: int, alarm: string,
 }
 
-component Field inherits Rectangle {
+export component Field inherits Rectangle {
     in property <string> hint;
     in-out property <string> value;
     callback active;
@@ -48,7 +48,7 @@ export component TodoCard inherits Rectangle {
     private property <bool> editing;
     private property <bool> confirming;
     private property <string> error-text;
-    private property <[int]> minutes: [-1,0,5,10,30,60];
+    in property <[int]> minutes: [-1,0,5,10,30,60];
     private property <length> offset;
     function edit(t: TodoItem){
         root.draft=t;root.title-value=t.title;root.note-value=t.note;root.due-value=t.due;
@@ -74,8 +74,9 @@ export component TodoCard inherits Rectangle {
         icon: @image-url("../assets/icons/plus.svg");selected:true;accessible-label:@tr("todo" => "新增事件"); clicked=>{root.edit(root.blank);} }
     if !root.editing: Rectangle {
         x: 12px; y: 47px; width: parent.width - 24px; height: parent.height - 53px;
-        Field { y: 0px; hint: @tr("todo" => "搜索事件、备注或日期"); value <=> root.query;
+        Field { x:0;width:parent.width - (root.query=="" ? 0px : 37px); y: 0px; hint: @tr("todo" => "搜索事件、备注或日期"); value <=> root.query;
             active=>{root.focus-window();} changed-text=>{root.reload();} cancel=>{root.query="";root.reload();} }
+        if root.query!="": Action {x:parent.width - 34px;y:0;width:34px;height:34px;label:"×";clicked=>{root.query="";root.reload();}}
         for name[i] in [@tr("todo" => "全部"),@tr("todo" => "待办"),@tr("todo" => "已完成"),@tr("todo" => "重要")]: Action {
             width:(parent.width - 9px)/4; x:i*(self.width + 3px); y:41px; height:29px;
             label:name; selected:root.filter==i; clicked=>{root.filter=i;root.reload();}
@@ -123,7 +124,7 @@ export component TodoCard inherits Rectangle {
         Caption {x:0;y:156px;height:26px;text:@tr("todo" => "提醒 · 提前时间");font-size:12px;color:Theme.muted;}
         Action {x:parent.width - 79px;y:155px;height:26px;width:79px;icon:@image-url("../assets/icons/star.svg");icon-size:14px;
             label:@tr("todo" => "重要");selected:root.draft.important;clicked=>{root.draft.important=!root.draft.important;} }
-        for name[i] in [@tr("todo" => "关闭"),@tr("todo" => "准时"),@tr("todo" => "5分"),@tr("todo" => "10分"),@tr("todo" => "30分"),@tr("todo" => "1小时")]: Action {
+        for name[i] in [@tr("todo" => "关闭"),@tr("todo" => "准时"),root.minutes[2] + @tr("todo" => "分"),root.minutes[3] + @tr("todo" => "分"),root.minutes[4] + @tr("todo" => "分"),root.minutes[5] + @tr("todo" => "分")]: Action {
             x:i*(parent.width/6);width:parent.width/6 - 1px;height:30px;y:187px;label:name;
             selected:root.draft.lead==root.minutes[i];enabled:root.due-value!="";
             clicked=>{root.draft.lead=root.minutes[i];}

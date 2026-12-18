@@ -35,13 +35,13 @@ impl Check {
         welcome: Option<&WelcomeWindow>,
         tool: Option<&crate::ToolWindow>,
     ) {
-        if self.phase >= 39
+        if self.phase >= 41
             || self.start.elapsed()
                 < Duration::from_millis(
                     [
                         900, 950, 1100, 400, 450, 450, 600, 900, 500, 500, 500, 500, 500, 500, 500,
                         500, 600, 600, 1600, 600, 450, 450, 450, 650, 650, 450, 650, 350, 950, 450,
-                        450, 450, 700, 400, 700, 500, 750, 750, 900,
+                        450, 450, 700, 400, 700, 500, 750, 750, 900, 1400, 650,
                     ][self.phase],
                 )
         {
@@ -92,6 +92,78 @@ impl Check {
             }
         }
         r.tick(w, app)
+    }
+    // 通过 Slint 命中测试点击锁，再从左下角拖动，覆盖贴右边的组件。
+    fn check_panel(
+        w: &AppWindow,
+        r: &mut Runtime,
+        app: &mut Workspace,
+        id: i64,
+        file: &mut File,
+    ) -> Outcome {
+        use slint::platform::{PointerEventButton, WindowEvent};
+        let panel = |r: &Runtime| r.boxes.iter().position(|b| b.id == id).ok_or("找不到组件");
+        let initial = r.boxes[panel(r)?].layout;
+        let send = |r: &mut Runtime, app: &mut Workspace, drag: bool| -> Outcome {
+            let b = &r.boxes[panel(r)?];
+            let window = b.ui.window();
+            let scale = window.scale_factor();
+            let size = window.size().to_logical(scale);
+            let (x, y) = if drag {
+                (4., size.height - 4.)
+            } else {
+                (
+                    size.width - if id == crate::monitor::ID { 58. } else { 98. },
+                    22.,
+                )
+            };
+            let button = PointerEventButton::Left;
+            let mut position = slint::LogicalPosition::new(x, y);
+            window.dispatch_event(WindowEvent::PointerMoved { position });
+            window.dispatch_event(WindowEvent::PointerPressed { position, button });
+            if drag {
+                position.x -= 30.;
+                position.y += 24.;
+                window.dispatch_event(WindowEvent::PointerMoved { position });
+            }
+            window.dispatch_event(WindowEvent::PointerReleased { position, button });
+            for ev in r.queue.borrow_mut().iter_mut() {
+                if let crate::widgets::Event::Pointer {
+                    group,
+                    phase,
+                    point,
+                    ..
+                } = ev
+                    && *group == id
+                {
+                    *point = if *phase == 0 { (100, 100) } else { (70, 124) };
+                }
+            }
+            r.tick(w, app)
+        };
+        for lock in [true, false] {
+            send(r, app, false)?;
+            let b = &r.boxes[panel(r)?];
+            let saved =
+                crate::layout::load(&app.db, id, &crate::desktop_layer::work_areas(), initial)?;
+            if b.ui.get_locked() != lock || saved.locked != lock {
+                return Err(format!("组件 {id} 锁定状态错误 {lock}"));
+            }
+            let before = b.layout.area;
+            send(r, app, true)?;
+            let after = r.boxes[panel(r)?].layout.area;
+            let _ = writeln!(file, "panel {id} locked={lock} {before:?} -> {after:?}");
+            if (lock && after != before) || (!lock && (after.2 <= before.2 || after.3 <= before.3))
+            {
+                return Err(format!("组件 {id} 缩放异常"));
+            }
+        }
+        let index = panel(r)?;
+        let panel = &mut r.boxes[index];
+        panel.layout = initial;
+        panel.apply()?;
+        panel.save(&app.db, &crate::desktop_layer::work_areas())?;
+        Ok(())
     }
     fn drag_between_tabs(
         w: &AppWindow,
@@ -330,7 +402,7 @@ impl Check {
             w.window().is_visible(),
             app.cat.entries.len()
         );
-        if (32..=38).contains(&self.phase) {
+        if (32..=40).contains(&self.phase) {
             match self.phase {
                 32 => {
                     Self::check_manager_frame(w, &mut file)?;
@@ -375,7 +447,73 @@ impl Check {
                 w.set_modal(0);
                 app.preference(w, "language", 0)?;
             }
-            if self.phase != 38 {
+            if self.phase == 38 {
+                for id in ["clock", "clipboard"] {
+                    app.command(w, &format!("plugin/install/{id}"))?;
+                    app.command(w, &format!("plugin/toggle/{id}"))?;
+                }
+                app.plugins.sample_history();
+                w.set_settings_page(4);
+                w.set_modal(6);
+            }
+            if self.phase == 39 {
+                let ui = &r
+                    .boxes
+                    .iter()
+                    .find(|p| p.id == -3)
+                    .ok_or("剪贴板未加载")?
+                    .ui;
+                if ui.get_clip_rows().row_count() != 2 || !ui.get_clip_paused() {
+                    return Err("剪贴板数据错误".into());
+                }
+                let clock = &r.boxes.iter().find(|p| p.id < -3).ok_or("时钟未加载")?.ui;
+                if clock.get_plugin_value().len() != 8 {
+                    return Err("时钟插件未运行".into());
+                }
+                for (name, window) in [
+                    ("plugins", w.window()),
+                    ("clipboard", ui.window()),
+                    ("clock", clock.window()),
+                ] {
+                    let img = window.take_snapshot().map_err(|e| e.to_string())?;
+                    image::save_buffer(
+                        app.data.join(format!("{name}.png")),
+                        img.as_bytes(),
+                        img.width(),
+                        img.height(),
+                        image::ColorType::Rgba8,
+                    )
+                    .map_err(|e| e.to_string())?;
+                }
+                ui.set_clip_query("采购".into());
+                ui.invoke_action("clip-query".into(), 0);
+                r.tick(w, app)?;
+                if r.boxes
+                    .iter()
+                    .find(|p| p.id == -3)
+                    .unwrap()
+                    .ui
+                    .get_clip_rows()
+                    .row_count()
+                    != 1
+                {
+                    return Err("剪贴板搜索失败".into());
+                }
+                for id in ["clock", "clipboard"] {
+                    app.command(w, &format!("plugin/remove/{id}"))?;
+                }
+                w.set_modal(0);
+            }
+            if self.phase == 40 {
+                if r.boxes.iter().any(|p| p.id <= -3) {
+                    return Err("卸载后残留窗口".into());
+                }
+                let _ = writeln!(
+                    file,
+                    "plugin install, activation, render, search and unload verified"
+                );
+            }
+            if self.phase != 40 {
                 return Ok(());
             }
         }
@@ -902,6 +1040,7 @@ impl Check {
                             return Ok(());
                         }
                         18 => {
+                            Self::check_panel(w, r, app, crate::monitor::ID, &mut file)?;
                             let panel = r
                                 .boxes
                                 .iter()
@@ -1169,6 +1308,7 @@ impl Check {
                             return Ok(());
                         }
                         28 => {
+                            Self::check_panel(w, r, app, crate::todo::ID, &mut file)?;
                             let panel = r
                                 .boxes
                                 .iter()

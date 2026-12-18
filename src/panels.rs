@@ -8,6 +8,8 @@ pub fn minimum(id: i64) -> (i32, i32) {
     match id {
         monitor::ID => (270, 128),
         todo::ID => (346, 350),
+        -3 => (335, 245),
+        n if n < 0 => (245, 160),
         _ => (210, 140),
     }
 }
@@ -18,6 +20,8 @@ pub fn size(id: i64, rect: Rect, scale: f32, areas: &[Rect], fresh: bool) -> Rec
     let (width, height) = match id {
         monitor::ID if fresh => (px(300), px(138)),
         todo::ID if fresh => (px(375), px(365)),
+        -3 if fresh => (px(375), px(360)),
+        n if n < 0 && fresh => (px(300), px(180)),
         _ => (w.max(px(min_w)), h.max(px(min_h))),
     };
     layout::fit((x + w - width, y, width, height), areas)

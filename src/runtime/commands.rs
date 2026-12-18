@@ -210,8 +210,11 @@ impl Runtime {
             }
             "item" => return self.icon_menu(w, app, id, item as usize),
             "lock" if id < 0 => b.layout.locked = !b.layout.locked,
-            "hide" if id == crate::todo::ID => return app.preference(w, "todo", 0),
-            "hide" if id == crate::monitor::ID => return app.preference(w, "monitor", 0),
+            cmd if id < 0
+                && (cmd == "hide" || cmd == "plugin-click" || cmd.starts_with("clip-")) =>
+            {
+                return app.panel_command(w, b, cmd, item);
+            }
             "hide" => return app.pin(w, id, false),
             "edit" => {
                 w.set_detached(true);

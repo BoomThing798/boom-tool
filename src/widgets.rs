@@ -233,6 +233,9 @@ impl Widget {
         self.ui.set_title_icon(p.title_icon);
         self.ui.set_counts(p.counts);
         self.ui.set_todo_default(p.todo_default);
+        if self.id == crate::todo::ID {
+            self.ui.set_reminder_minutes(manager.get_reminder_minutes());
+        }
         self.ui.set_text_size(p.text_size);
         self.ui.set_restore_on_exit(p.restore_on_exit);
         self.ui.set_hover_expand(p.hover_expand);

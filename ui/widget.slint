@@ -1,3 +1,5 @@
+import { ClipboardCard, ClipRow } from "clipboard.slint";
+import { ScriptCard } from "plugins.slint";
 import { TodoItem, TodoCard } from "todo.slint";
 import { GroupIcon } from "group-icon.slint";
 import { IconScroll } from "controls.slint";
@@ -207,6 +209,34 @@ export component BoxWindow inherits Window {
     in property <bool> merge-target;
     callback action(string,int);
     callback gesture(int,int,int);
+    in property <[int]> reminder-minutes;
+    in property <int> warning:90;
+    in property <int> clip-limit:60;
+    in property <[ClipRow]> clip-rows;
+    in property <bool> clip-paused;
+    in-out property <string> clip-query;
+    in-out property <int> clip-filter;
+    in-out property <string> clip-message;
+    in property <string> plugin-value;
+    in property <string> plugin-detail;
+    in property <string> plugin-button;
+    if root.group.id == -3: ClipboardCard {
+        rows:root.clip-rows;paused:root.clip-paused;query <=> root.clip-query;
+        filter <=> root.clip-filter;message <=> root.clip-message;
+        run(cmd,id)=>{root.action(cmd,id);}
+    }
+    if root.group.id < -3: ScriptCard {
+        title:root.group.title;value:root.plugin-value;detail:root.plugin-detail;button:root.plugin-button;
+        run=>{root.action("plugin-click",0);}
+    }
+    if root.group.id <= -3: Handle {
+        x:0;y:0;width:parent.width - (root.group.id == -3 ? 218px : 80px);height:44px;
+        enabled:!root.locked;mode:0;mouse-cursor:move;gesture(k,p,i)=>{root.gesture(k,p,i);}
+    }
+    if root.group.id <= -3: Control {
+        x:parent.width - 38px;y:9px;ink:Theme.muted;hint:@tr("widget" => "停用组件");
+        icon:@image-url("../assets/icons/close.svg");run=>{root.action("hide",-1);}
+    }
     in property <[TodoItem]> todos;
     in property <int> todo-default;
     in-out property <int> todo-filter;
@@ -215,7 +245,7 @@ export component BoxWindow inherits Window {
     callback todo-command(string,TodoItem) -> string;
     callback todo-time(int) -> string;
     if root.group.id == -2: TodoCard {
-        rows: root.todos; preset: root.todo-default;
+        minutes:root.reminder-minutes;rows: root.todos; preset: root.todo-default;
         filter <=> root.todo-filter; query <=> root.todo-query;
         request(cmd,t) => {return root.todo-command(cmd,t);}
         time-after(m) => {return root.todo-time(m);}
@@ -225,7 +255,7 @@ export component BoxWindow inherits Window {
             icon: @image-url("../assets/icons/close.svg"); run => { root.action("hide",-1); } }
     }
     if root.group.id == -1: MonitorCard {
-        usage: root.usage;
+        usage: root.usage;warning:root.warning;
         Handle { enabled: !root.locked; mode: 0; mouse-cursor: move; gesture(k,p,i) => {root.gesture(k,p,i);} }
         Control { x: parent.width - 37px; y: 8px; ink: Theme.muted; hint: @tr("widget" => "隐藏系统监控");
             icon: @image-url("../assets/icons/close.svg"); run => {root.action("hide",-1);} }

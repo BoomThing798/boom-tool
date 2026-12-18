@@ -33,6 +33,7 @@ fn board(badge: crate::Badge, group: &Group, ids: Vec<usize>, pinned: bool) -> P
 }
 
 pub struct Workspace {
+    pub plugins: crate::plugins::Plugins,
     pub data: PathBuf,
     pub db: Rc<Storage>,
     pub cat: Catalog,
@@ -74,7 +75,10 @@ impl Workspace {
         let icons = Rc::new(VecModel::default());
         w.set_icons(icons.clone().into());
         let now = Instant::now();
+        let mut plugins = crate::plugins::Plugins::open(&db)?;
+        plugins.sync(w);
         let mut app = Self {
+            plugins,
             db,
             data,
             cat,

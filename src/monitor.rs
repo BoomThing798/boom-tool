@@ -11,15 +11,6 @@ use windows_sys::Win32::{
 
 // 收纳格子使用 SQLite 自增的正整数，组件只借用独立窗口和布局。
 pub const ID: i64 = -1;
-pub fn panel() -> crate::Partition {
-    crate::Partition {
-        id: ID as i32,
-        title: crate::i18n::choose("系统监控", "System monitor").into(),
-        mapped: true,
-        pinned: true,
-        ..Default::default()
-    }
-}
 
 fn times() -> Option<(u64, u64)> {
     let [mut idle, mut kernel, mut user] = [FILETIME::default(); 3];
@@ -42,7 +33,7 @@ pub struct Meter {
 }
 impl Meter {
     pub fn sample(&mut self, w: &AppWindow) -> bool {
-        if !w.get_options().monitor && !(w.get_modal() == 6 && w.get_settings_page() == 4) {
+        if !w.get_options().monitor {
             *self = Self::default();
             return false;
         }

@@ -20,14 +20,10 @@ impl Runtime {
             return Ok(());
         }
         self.last_state = state;
-        let monitor = w.get_options().monitor;
-        let todo = w.get_options().todo;
         let tabs = crate::tabs::Tabs::load(&app.db, app.cat.groups.iter().map(|g| g.id))?;
         let visible = |id: i64| {
-            if id == crate::monitor::ID {
-                monitor
-            } else if id == crate::todo::ID {
-                todo
+            if id < 0 {
+                app.plugins.enabled(id)
             } else {
                 state.1 && tabs.active(id, &app.cat.pinned)
             }
@@ -51,8 +47,7 @@ impl Runtime {
             .get_groups()
             .iter()
             .filter(|g| visible(g.id as i64))
-            .chain(monitor.then(crate::monitor::panel))
-            .chain(todo.then(crate::todo::panel))
+            .chain(app.plugins.panels())
         {
             let id = group.id as i64;
             let host = tabs.host(id);

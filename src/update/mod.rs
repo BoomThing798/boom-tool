@@ -3,6 +3,7 @@ mod release;
 use crate::{AppWindow, i18n::choose};
 pub use install::finish;
 use release::Package;
+
 use std::{
     sync::mpsc,
     time::{Duration, Instant},

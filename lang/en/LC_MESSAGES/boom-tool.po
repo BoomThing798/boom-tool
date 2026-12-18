@@ -1101,3 +1101,107 @@ msgstr "Release notes"
 msgctxt "settings"
 msgid "更新会保留分组、待办和现有文件。确认安装后应用将自动重启。"
 msgstr "Updates keep your boxes, tasks and files. Installation restarts the app."
+
+msgctxt "plugins"
+msgid "组件管理"
+msgstr "Plugin manager"
+
+msgctxt "plugins"
+msgid "导入插件"
+msgstr "Import"
+
+msgctxt "plugins"
+msgid "检查更新"
+msgstr "Check updates"
+
+msgctxt "plugins"
+msgid "安装"
+msgstr "Install"
+
+msgctxt "plugins"
+msgid "更新"
+msgstr "Update"
+
+msgctxt "plugins"
+msgid "停用"
+msgstr "Disable"
+
+msgctxt "plugins"
+msgid "启用"
+msgstr "Enable"
+
+msgctxt "plugins"
+msgid "确认卸载"
+msgstr "Confirm"
+
+msgctxt "plugins"
+msgid "卸载"
+msgstr "Uninstall"
+
+msgctxt "clipboard"
+msgid "剪贴板"
+msgstr "Clipboard"
+
+msgctxt "clipboard"
+msgid "继续"
+msgstr "Resume"
+
+msgctxt "clipboard"
+msgid "暂停"
+msgstr "Pause"
+
+msgctxt "clipboard"
+msgid "确认"
+msgstr "Confirm"
+
+msgctxt "clipboard"
+msgid "清空"
+msgstr "Clear"
+
+msgctxt "clipboard"
+msgid "搜索剪贴板"
+msgstr "Search history"
+
+msgctxt "clipboard"
+msgid "全部"
+msgstr "All"
+
+msgctxt "clipboard"
+msgid "文本"
+msgstr "Text"
+
+msgctxt "clipboard"
+msgid "图片"
+msgstr "Images"
+
+msgctxt "clipboard"
+msgid "收藏"
+msgstr "Favorites"
+
+msgctxt "clipboard"
+msgid "没有匹配的记录"
+msgstr "No matching records"
+
+msgctxt "clipboard"
+msgid "复制文本或图片后会显示在这里"
+msgstr "Copy text or an image to see it here"
+
+msgctxt "clipboard"
+msgid "已暂停记录"
+msgstr "Recording paused"
+
+msgctxt "clipboard"
+msgid "点击复制 · 停用或退出后清除全部历史"
+msgstr "Click to copy · History clears on disable or exit"
+
+msgctxt "widget"
+msgid "停用组件"
+msgstr "Disable widget"
+
+msgctxt "settings"
+msgid "分"
+msgstr " min"
+
+msgctxt "todo"
+msgid "分"
+msgstr " min"

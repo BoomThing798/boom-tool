@@ -32,12 +32,23 @@ impl Storage {
             .prepare(
                 "SELECT id,title,note,important,done,due,lead,alarm FROM todos
             WHERE (?1=0 OR (?1=1 AND NOT done) OR (?1=2 AND done) OR (?1=3 AND important))
-            AND instr(lower(title||' '||note||' '||due),lower(?2))>0
             ORDER BY done,important DESC,due='',due,id DESC",
             )
             .map_err(db_error)?;
-        q.query_map(params![filter, text.trim()], row)
+        let query = text.to_lowercase();
+        let terms: Vec<_> = query.split_whitespace().collect();
+        q.query_map([filter], row)
             .map_err(db_error)?
+            .filter(|item| {
+                item.as_ref().is_err()
+                    || item.as_ref().is_ok_and(|t| {
+                        if terms.is_empty() {
+                            return true;
+                        }
+                        let content = format!("{} {} {}", t.title, t.note, t.due).to_lowercase();
+                        terms.iter().all(|word| content.contains(word))
+                    })
+            })
             .collect::<Result<_, _>>()
             .map_err(db_error)
     }
@@ -122,6 +133,9 @@ mod tests {
         db.change_todo("save", &t).unwrap();
         drop(db);
         let db = Storage::open(dir.path()).unwrap();
+        assert_eq!(db.todos(3, " usb   采购 ").unwrap().len(), 1);
+        assert!(db.todos(1, "采购 不存在").unwrap().is_empty());
+        assert!(db.todos(2, "采购").unwrap().is_empty());
         let mut t = db.todos(3, "usb").unwrap().remove(0);
         assert!(db.next_todo().unwrap().is_none());
         t.title = "已下单".into();

@@ -24,9 +24,10 @@ component Gauge inherits Rectangle {
 
 export component MonitorCard inherits Rectangle {
     in property <Usage> usage;
+    in property <int> warning:90;
     background: Theme.surface; border-radius: Theme.corner;
     Caption { x: 17px; y: 11px; height: 22px; text: @tr("monitor" => "系统监控"); color: Theme.ink; font-weight: 700; font-size: 14px; }
-    Gauge { x: 17px; y: 37px + (parent.height - 120px)*0.25; width: parent.width - 34px; label: "CPU"; amount: root.usage.cpu; tint: Theme.accent; }
+    Gauge { x: 17px; y: 37px + (parent.height - 120px)*0.25; width: parent.width - 34px; label: "CPU"; amount: root.usage.cpu; tint: root.usage.cpu >= root.warning ? #ed7958 : Theme.accent; }
     Gauge { x: 17px; y: 78px + (parent.height - 120px)*0.65; width: parent.width - 34px; label: @tr("monitor" => "内存"); amount: root.usage.ram;
-        detail: root.usage.memory; tint: Theme.dark ? #58cbb3 : #078575; }
+        detail: root.usage.memory; tint: root.usage.ram >= root.warning ? #ed7958 : Theme.dark ? #58cbb3 : #078575; }
 }

@@ -1,0 +1,48 @@
+import { Action, Caption, Theme, IconScroll } from "controls.slint";
+
+export struct PluginRow { key:string, name:string, version:string, hint:string, installed:bool, enabled:bool, newer:bool }
+
+export component PluginCenter inherits Rectangle {
+    in property <[PluginRow]> plugins;
+    in property <string> status;
+    callback command(string);
+    private property <string> removing;
+    Caption { x:0;y:0;height:33px;width:parent.width - 230px; font-weight:600;color:Theme.ink;
+        text:root.status=="" ? @tr("plugins" => "组件管理") : root.status; }
+    Action { x:parent.width - 224px;y:0px;width:106px;height:32px; label:@tr("plugins" => "导入插件");clicked=>{root.command("import");} }
+    Action { x:parent.width - 112px;y:0px;width:112px;height:32px;selected:true;label:@tr("plugins" => "检查更新");clicked=>{root.command("check");} }
+    IconScroll {
+        x:0; y:42px; width:parent.width; height:parent.height - 42px;
+        viewport-height:max(self.height,root.plugins.length*60px);viewport-width:self.width;
+        for p[i] in root.plugins: Rectangle {
+            x:0;y:i*60px;height:55px;width:root.width - 13px;background:Theme.paper;border-radius:Theme.small;
+            Rectangle {x:10px;y:12px;width:4px;height:30px;border-radius:2px;background:p.enabled ? Theme.accent : Theme.line;}
+            Caption { x:24px;y:6px;height:22px;width:parent.width - 259px; text:p.name+"   "+p.version;color:Theme.ink;font-weight:600; }
+            Caption { x:24px;y:27px;height:21px;width:parent.width - (p.newer ? 255px : 185px);text:p.hint; font-size:11px;color:Theme.muted; }
+            if !p.installed: Action { x:parent.width - 88px;width:78px;height:30px;primary:true;label:@tr("plugins" => "安装");clicked=>{root.command("install/"+p.key);} }
+            if p.installed: Rectangle {
+                if p.newer: Action {x:parent.width - 229px;width:70px;height:30px;primary:true;label:@tr("plugins" => "更新");clicked=>{root.command("update/"+p.key);} }
+                Action {x:parent.width - 155px;width:68px;height:30px;selected:p.enabled;label:p.enabled ? @tr("plugins" => "停用") : @tr("plugins" => "启用");
+                    clicked=>{root.removing="";root.command("toggle/"+p.key);} }
+                Action {x:parent.width - 83px;width:78px;height:30px;tint:root.removing==p.key ? #ed6464 : Theme.muted;
+                    label:root.removing==p.key ? @tr("plugins" => "确认卸载") : @tr("plugins" => "卸载");
+                    clicked=>{if root.removing==p.key {root.removing="";root.command("remove/"+p.key);} else {root.removing=p.key;}} }
+            }
+        }
+    }
+}
+
+export component ScriptCard inherits Rectangle {
+    in property <string> title;
+    in property <string> value;
+    in property <string> detail;
+    in property <string> button;
+    callback run;
+    background:Theme.surface;border-radius:Theme.corner;clip:true;
+    Caption {x:16px;y:0;height:44px;width:parent.width - 98px;font-weight:700;text:root.title;color:Theme.ink;}
+    Caption {x:12px;width:parent.width - 24px;y:45px;height:parent.height - (root.button=="" ? 91px : 117px);
+        horizontal-alignment:center;font-size:27px;font-weight:700;color:Theme.accent;text:root.value;}
+    Caption {x:12px;width:parent.width - 24px;y:parent.height - (root.button=="" ? 46px : 72px);height:22px;
+        horizontal-alignment:center;color:Theme.muted;text:root.detail;}
+    if root.button!="": Action {y:parent.height - 43px;width:120px;height:30px;selected:true;label:root.button;clicked=>{root.run();}}
+}

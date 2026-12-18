@@ -1,3 +1,6 @@
+export { PluginRow } from "plugins.slint";
+export { ClipRow } from "clipboard.slint";
+import { PluginRow, PluginCenter } from "plugins.slint";
 import { Badge } from "group-icon.slint";
 export { Badge } from "group-icon.slint";
 import { Action, Caption, Glyph, OptionMenu, Theme, Scheme } from "controls.slint";
@@ -23,6 +26,9 @@ export component AppWindow inherits Window {
     in property <Scheme> custom-palette;
     in-out property <int> radius <=> Theme.radius;
     in-out property <int> update-request;
+    in property <[PluginRow]> plugins;
+    in property <string> plugin-status;
+    in property <[int]> reminder-minutes;
     in property <string> update-status;
     in property <string> version;
     in property <bool> update-ready;
@@ -265,6 +271,7 @@ export component AppWindow inherits Window {
         Caption { width: parent.width - 20px; text: Drag.label; color: Theme.on-accent; horizontal-alignment: center; }
     }
     if root.modal == 6 && !root.detached: Settings {
+        plugins:root.plugins;plugin-status:root.plugin-status;reminder-minutes:root.reminder-minutes;
         version:root.version;update-status:root.update-status;update-ready:root.update-ready;
         usage: root.usage;
         custom-palette: root.custom-palette;

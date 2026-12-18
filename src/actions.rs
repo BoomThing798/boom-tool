@@ -256,6 +256,14 @@ impl Workspace {
 
     pub fn preference(&mut self, w: &AppWindow, key: &str, value: i32) -> Outcome {
         match key {
+            "monitor" | "todo" => {
+                self.plugins.toggle(
+                    &self.db,
+                    if key == "monitor" { -1 } else { -2 },
+                    value != 0,
+                )?;
+                self.plugins.sync(w);
+            }
             "scale" => {
                 self.db.set(key, &value.to_string())?;
                 w.set_scale(value);
@@ -273,6 +281,9 @@ impl Workspace {
             }
             _ => {
                 preferences::change(&self.db, w, key, value)?;
+                if key == "language" {
+                    self.plugins.sync(w);
+                }
                 if key == "extensions" {
                     self.update_names(w);
                 }
@@ -287,6 +298,11 @@ impl Workspace {
 
     pub fn command(&mut self, w: &AppWindow, action: &str) -> Outcome {
         match action {
+            cmd if cmd.starts_with("plugin/") => {
+                if let Err(error) = self.plugins.command(&self.db, w, &cmd[7..]) {
+                    w.set_plugin_status(error.into());
+                }
+            }
             "check-update" => w.set_update_request(1),
             "install-update" => w.set_update_request(2),
             "release-notes" => crate::shell::releases()?,

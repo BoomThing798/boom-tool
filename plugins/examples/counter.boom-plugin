@@ -1,0 +1,10 @@
+{
+  "api": 1,
+  "id": "counter",
+  "version": "1.0.0",
+  "name": "计数器",
+  "en": "Counter",
+  "description": "点击按钮累计次数",
+  "hint": "Count button presses",
+  "script": "#{ value: clicks.to_string(), detail: if english { \"Count\" } else { \"累计次数\" }, button: \"+ 1\" }"
+}
