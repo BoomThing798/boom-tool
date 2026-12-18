@@ -35,13 +35,13 @@ impl Check {
         welcome: Option<&WelcomeWindow>,
         tool: Option<&crate::ToolWindow>,
     ) {
-        if self.phase >= 38
+        if self.phase >= 39
             || self.start.elapsed()
                 < Duration::from_millis(
                     [
                         900, 950, 1100, 400, 450, 450, 600, 900, 500, 500, 500, 500, 500, 500, 500,
                         500, 600, 600, 1600, 600, 450, 450, 450, 650, 650, 450, 650, 350, 950, 450,
-                        450, 450, 700, 400, 700, 500, 750, 750,
+                        450, 450, 700, 400, 700, 500, 750, 750, 900,
                     ][self.phase],
                 )
         {
@@ -330,7 +330,7 @@ impl Check {
             w.window().is_visible(),
             app.cat.entries.len()
         );
-        if (32..=37).contains(&self.phase) {
+        if (32..=38).contains(&self.phase) {
             match self.phase {
                 32 => {
                     Self::check_manager_frame(w, &mut file)?;
@@ -354,7 +354,28 @@ impl Check {
                 }
                 _ => {}
             }
-            if self.phase != 37 {
+            if self.phase == 37 {
+                app.preference(w, "language", 1)?;
+                w.set_settings_page(6);
+                w.set_modal(6);
+            }
+            if self.phase == 38 {
+                if !crate::i18n::en() {
+                    return Err("language switch".into());
+                }
+                let img = w.window().take_snapshot().map_err(|e| e.to_string())?;
+                image::save_buffer(
+                    app.data.join("english.png"),
+                    img.as_bytes(),
+                    img.width(),
+                    img.height(),
+                    image::ColorType::Rgba8,
+                )
+                .map_err(|e| e.to_string())?;
+                w.set_modal(0);
+                app.preference(w, "language", 0)?;
+            }
+            if self.phase != 38 {
                 return Ok(());
             }
         }

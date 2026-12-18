@@ -112,7 +112,7 @@ export component Board inherits Rectangle {
     header := Rectangle {
         y: 0px; height: 52px;
         if root.title-icon: GroupIcon { x: 17px; size: 17px; badge: root.group.badge; ink: root.group.tone; }
-        Action { x: parent.width - 112px; width: 29px; height: 29px; icon-size: 16px; icon: @image-url("../assets/icons/desktop.svg"); accessible-label: "在桌面显示此格子"; tint: root.group.pinned ? Theme.accent : Theme.muted; clicked => {root.group-action(root.group.id,"pin");} }
+        Action { x: parent.width - 112px; width: 29px; height: 29px; icon-size: 16px; icon: @image-url("../assets/icons/desktop.svg"); accessible-label: @tr("board" => "在桌面显示此格子"); tint: root.group.pinned ? Theme.accent : Theme.muted; clicked => {root.group-action(root.group.id,"pin");} }
         name := Caption {
             x: root.title-icon ? 43px : 18px; text: root.group.title; font-size: 15px;
             width: min(self.preferred-width, parent.width - 205px); color: Theme.ink; font-weight: 600;
@@ -140,19 +140,19 @@ export component Board inherits Rectangle {
         Action {
             x: parent.width - 78px; width: 29px; height: 29px; icon-size: 16px;
             icon: root.single ? @image-url("../assets/icons/grid.svg") : @image-url("../assets/icons/expand.svg");
-            tint: Theme.muted; accessible-label: root.single ? "查看所有分组" : "展开分组";
+            tint: Theme.muted; accessible-label: root.single ? @tr("board" => "查看所有分组") : @tr("board" => "展开分组");
             clicked => { root.group-action(root.group.id,"focus"); }
         }
         Action {
             x: parent.width - 44px; width: 29px; height: 29px; icon-size: 20px;
-            tint: Theme.muted; icon: @image-url("../assets/icons/menu.svg"); accessible-label: "编辑分组";
+            tint: Theme.muted; icon: @image-url("../assets/icons/menu.svg"); accessible-label: @tr("board" => "编辑分组");
             clicked => { root.group-action(root.group.id,"edit"); }
         }
     }
     if root.group.entries.length == 0: Rectangle {
         y: header.height + 1px; height: parent.height - self.y;
         Glyph { y: parent.height/2 - 32px; size: 28px; colorize: Theme.muted; source: @image-url("../assets/icons/add.svg"); }
-        Caption { y: parent.height/2 + 5px; text: root.group.mapped ? "映射文件夹为空或暂时不可用" : "请将图标拖入桌面上的收纳格子"; color: Theme.muted; }
+        Caption { y: parent.height/2 + 5px; text: root.group.mapped ? @tr("board" => "映射文件夹为空或暂时不可用") : @tr("board" => "请将图标拖入桌面上的收纳格子"); color: Theme.muted; }
     }
     grid := IconScroll {
         x: 10px; y: header.height + 1px;

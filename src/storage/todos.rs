@@ -67,15 +67,15 @@ impl Storage {
             "save"=>{
                 let title=t.title.trim();
                 let note=t.note.trim();
-                if title.is_empty() || title.chars().count()>120{return Err("请输入 1 至 120 个字符的事件名称".into())}
-                if note.chars().count()>500{return Err("备注最多 500 个字符".into())}
+                if title.is_empty() || title.chars().count()>120{return Err(crate::i18n::choose("请输入 1 至 120 个字符的事件名称","Enter a title of 1 to 120 characters").into())}
+                if note.chars().count()>500{return Err(crate::i18n::choose("备注最多 500 个字符","Notes can have up to 500 characters").into())}
                 let due=t.due.trim();
                 let lead=if due.is_empty(){-1}else{t.lead};
-                if !(-1..=10080).contains(&lead){return Err("提前分钟数需为 0 至 10080".into())}
+                if !(-1..=10080).contains(&lead){return Err(crate::i18n::choose("提前分钟数需为 0 至 10080","Enter 0 to 10080 minutes").into())}
                 let mut alarm=String::new();
                 if !due.is_empty(){
                     let normalized:Option<String>=self.db.query_row("SELECT strftime('%Y-%m-%d %H:%M',?1,'+0 minutes')",[due],|r|r.get(0)).map_err(db_error)?;
-                    if normalized.as_deref()!=Some(due){return Err("时间格式示例  2027-01-05 09:30".into())}
+                    if normalized.as_deref()!=Some(due){return Err(crate::i18n::choose("时间格式示例  2027-01-05 09:30","Use YYYY-MM-DD HH:MM").into())}
                     if lead>=0{
                         alarm=self.db.query_row("SELECT strftime('%Y-%m-%d %H:%M',?1,?2||' minutes')",params![due,-lead],|r|r.get(0)).map_err(db_error)?;
                     }
@@ -98,7 +98,11 @@ impl Storage {
             _=>return Err("未知待办操作".into()),
         }.map_err(db_error)?;
         if count == 0 {
-            return Err("事件已变更，请刷新后重试".into());
+            return Err(crate::i18n::choose(
+                "事件已变更，请刷新后重试",
+                "Task changed. Refresh and retry",
+            )
+            .into());
         }
         Ok(())
     }

@@ -14,7 +14,7 @@ pub const ID: i64 = -1;
 pub fn panel() -> crate::Partition {
     crate::Partition {
         id: ID as i32,
-        title: "系统监控".into(),
+        title: crate::i18n::choose("系统监控", "System monitor").into(),
         mapped: true,
         pinned: true,
         ..Default::default()

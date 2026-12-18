@@ -15,7 +15,11 @@ impl Workspace {
         };
         let current = desktop::inspect(&e.path)?;
         if current.folder != e.folder || current.shortcut != e.shortcut {
-            return Err("项目类型已经改变，请刷新桌面。".into());
+            return Err(crate::i18n::choose(
+                "项目类型已经改变，请刷新桌面。",
+                "Item type changed. Refresh the desktop.",
+            )
+            .into());
         }
         w.set_modal(0);
         if locate {
@@ -73,7 +77,11 @@ impl Workspace {
         }
         for path in paths {
             if !collection::managed(&self.db, path)? {
-                return Err("映射格子只用于查看原文件夹，无法在这里移动映射的文件。".into());
+                return Err(crate::i18n::choose(
+                    "映射格子只用于查看原文件夹，无法在这里移动映射的文件。",
+                    "Linked folders are read-only.",
+                )
+                .into());
             }
         }
         let result = collection::move_items(&self.db, paths, target);
@@ -92,11 +100,19 @@ impl Workspace {
         self.refresh(w, true)?;
         let count = result?;
         let msg = if count == 0 {
-            "图标已在这个格子里".into()
+            crate::i18n::choose("图标已在这个格子里", "Already in this box").into()
         } else if restore {
-            format!("已移回原位置，共 {count} 项")
+            if crate::i18n::en() {
+                format!("Restored {count} item(s)")
+            } else {
+                format!("已移回原位置，共 {count} 项")
+            }
         } else {
-            format!("已移入收纳文件夹，共 {count} 项")
+            if crate::i18n::en() {
+                format!("Moved {count} item(s) into box")
+            } else {
+                format!("已移入收纳文件夹，共 {count} 项")
+            }
         };
         self.notify(w, msg.clone());
         Ok(msg)
@@ -214,7 +230,10 @@ impl Workspace {
     }
 
     pub fn map(&mut self, w: &AppWindow) -> Outcome {
-        let mut dialog = rfd::FileDialog::new().set_title("映射已有文件夹到桌面（保留原路径）");
+        let mut dialog = rfd::FileDialog::new().set_title(crate::i18n::choose(
+            "映射已有文件夹到桌面（保留原路径）",
+            "Link folder without moving files",
+        ));
         if w.window().is_visible() {
             dialog = dialog.set_parent(&w.window().window_handle());
         }
@@ -268,6 +287,9 @@ impl Workspace {
 
     pub fn command(&mut self, w: &AppWindow, action: &str) -> Outcome {
         match action {
+            "check-update" => w.set_update_request(1),
+            "install-update" => w.set_update_request(2),
+            "release-notes" => crate::shell::releases()?,
             "back" | "stars" => {
                 self.reset_filters(w);
                 self.cat.only_stars = action == "stars";
@@ -351,9 +373,9 @@ impl Workspace {
                 self.notify(
                     w,
                     if yes {
-                        "已添加收藏"
+                        crate::i18n::choose("已添加收藏", "Added to favorites")
                     } else {
-                        "已取消收藏"
+                        crate::i18n::choose("已取消收藏", "Removed from favorites")
                     },
                 );
             }

@@ -137,6 +137,9 @@ impl Tools {
         }
         if page == 6 {
             ui.set_options(w.get_options());
+            ui.set_version(w.get_version());
+            ui.set_update_status(w.get_update_status());
+            ui.set_update_ready(w.get_update_ready());
             ui.set_custom_palette(w.get_custom_palette());
             ui.set_scale(w.get_scale());
             ui.set_color_error(w.get_color_error());

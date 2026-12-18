@@ -8,8 +8,8 @@ import { Usage } from "monitor.slint";
 // 复用管理窗口的表单。独立小窗由 Windows 提供标题、拖动和关闭。
 export component ToolWindow inherits Window {
     icon: @image-url("../assets/logo.svg");
-    title: page == 1 ? (root.adding-tab ? "新建标签页" : "新建收纳格子") : page == 2 ? "编辑格子" : page == 3 ? "删除格子"
-        : page == 5 ? "移动图标" : page == 6 ? "设置" : "操作未完成";
+    title: page == 1 ? (root.adding-tab ? @tr("tool" => "新建标签页") : @tr("tool" => "新建收纳格子")) : page == 2 ? @tr("tool" => "编辑格子") : page == 3 ? @tr("tool" => "删除格子")
+        : page == 5 ? @tr("tool" => "移动图标") : page == 6 ? @tr("tool" => "设置") : @tr("tool" => "操作未完成");
     default-font-family: "Microsoft YaHei UI"; default-font-size: 13px;
     background: Theme.surface;
     in-out property <Scheme> palette <=> Theme.palette;
@@ -24,6 +24,9 @@ export component ToolWindow inherits Window {
     in property <[color]> colors;
     in property <[Partition]> groups;
     in property <string> message;
+    in property <string> update-status;
+    in property <string> version;
+    in property <bool> update-ready;
     in property <Preferences> options;
     in property <Usage> usage;
     in property <Scheme> custom-palette;
@@ -50,6 +53,7 @@ export component ToolWindow inherits Window {
         assign(id) => {root.assign(id);}
     }
     if root.page == 6: Settings {
+        version:root.version;update-status:root.update-status;update-ready:root.update-ready;
         standalone: true; tab <=> root.tab; options: root.options; scale: root.scale;
         usage: root.usage; custom-palette: root.custom-palette;
         data-path: root.data-path; auto-refresh: root.auto-refresh;

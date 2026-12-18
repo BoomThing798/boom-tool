@@ -68,22 +68,22 @@ export component TodoCard inherits Rectangle {
     function reload(){root.offset=0px;root.error-text=root.request("query",root.blank);}
     background: Theme.surface; border-radius: Theme.corner; clip:true;
     Glyph { x: 16px; y: 15px; size: 17px; source: @image-url("../assets/icons/select.svg"); colorize: Theme.accent; }
-    Caption { x: 41px; y: 0; height: 46px; text: root.editing ? (root.draft.id==0 ? "新增待办事件" : "编辑待办事件") : "待办事件";font-weight:600; font-size:15px; color:Theme.ink; }
+    Caption { x: 41px; y: 0; height: 46px; text: root.editing ? (root.draft.id==0 ? @tr("todo" => "新增待办事件") : @tr("todo" => "编辑待办事件")) : @tr("todo" => "待办事件");font-weight:600; font-size:15px; color:Theme.ink; }
     if !root.editing: Caption {x: 111px; y: 1px; height: 44px; text: ""+root.rows.length; color:Theme.muted;}
     if !root.editing: Action { x: parent.width - 79px; y: 8px; height:29px; width:32px;
-        icon: @image-url("../assets/icons/plus.svg");selected:true;accessible-label:"新增事件"; clicked=>{root.edit(root.blank);} }
+        icon: @image-url("../assets/icons/plus.svg");selected:true;accessible-label:@tr("todo" => "新增事件"); clicked=>{root.edit(root.blank);} }
     if !root.editing: Rectangle {
         x: 12px; y: 47px; width: parent.width - 24px; height: parent.height - 53px;
-        Field { y: 0px; hint: "搜索事件、备注或日期"; value <=> root.query;
+        Field { y: 0px; hint: @tr("todo" => "搜索事件、备注或日期"); value <=> root.query;
             active=>{root.focus-window();} changed-text=>{root.reload();} cancel=>{root.query="";root.reload();} }
-        for name[i] in ["全部","待办","已完成","重要"]: Action {
+        for name[i] in [@tr("todo" => "全部"),@tr("todo" => "待办"),@tr("todo" => "已完成"),@tr("todo" => "重要")]: Action {
             width:(parent.width - 9px)/4; x:i*(self.width + 3px); y:41px; height:29px;
             label:name; selected:root.filter==i; clicked=>{root.filter=i;root.reload();}
         }
         if root.rows.length == 0: Rectangle {
             y: 75px; height:parent.height - 75px;
             Caption {width:parent.width; horizontal-alignment:center; color:Theme.muted;
-                text:root.query!="" ? "没有匹配的事件" : root.filter==0 ? "点击右上角 ＋ 添加第一条待办" : "暂无相关事件";}
+                text:root.query!="" ? @tr("todo" => "没有匹配的事件") : root.filter==0 ? @tr("todo" => "点击右上角 ＋ 添加第一条待办") : @tr("todo" => "暂无相关事件");}
         }
         IconScroll {
             y: 77px; height:parent.height - 77px; viewport-y <=> root.offset;
@@ -102,7 +102,7 @@ export component TodoCard inherits Rectangle {
                 Caption {x:t.important ? 55px : 37px; y:4px;height:23px;width:parent.width - self.x - 6px;
                     text:t.title; color:t.done ? Theme.muted : Theme.ink;font-weight:500;}
                 Caption {x:37px;y:26px;height:19px;width:parent.width - 42px;font-size:11px;color:Theme.muted;
-                    text:t.done ? "已完成" : t.due!="" ? t.due + (t.alarm=="" ? "   ·   无提醒" : "   ·   提醒 " + (t.alarm==t.due ? "准时" : t.alarm)) : t.note!="" ? t.note : "未设时间";}
+                    text:t.done ? @tr("todo" => "已完成") : t.due!="" ? t.due + (t.alarm=="" ? @tr("todo" => "   ·   无提醒") : @tr("todo" => "   ·   提醒 ") + (t.alarm==t.due ? @tr("todo" => "准时") : t.alarm)) : t.note!="" ? t.note : @tr("todo" => "未设时间");}
                 hit := TouchArea {x:35px;width:parent.width - 35px;mouse-cursor:pointer;clicked=>{root.edit(t);} }
             }
         }
@@ -110,28 +110,28 @@ export component TodoCard inherits Rectangle {
     editor := Rectangle {
         visible: root.editing;
         x: 15px; y: 48px; width: parent.width - 30px; height: parent.height - 60px;
-        title-field := Field {y:0;hint:"事件名称";value <=> root.title-value;
+        title-field := Field {y:0;hint:@tr("todo" => "事件名称");value <=> root.title-value;
             active=>{root.focus-window();} submit=>{root.update("save");} cancel=>{root.cancel-edit();} }
-        Field {y:42px;hint:"备注（可选）";value <=> root.note-value;
+        Field {y:42px;hint:@tr("todo" => "备注（可选）");value <=> root.note-value;
             active=>{root.focus-window();} submit=>{root.update("save");} cancel=>{root.cancel-edit();} }
-        Caption {x:0;y:86px;height:26px;text:"事件时间（可选）";font-size:12px;color:Theme.muted;}
-        Action {x:parent.width - 178px;y:84px;width:66px;height:26px;label:"10 分后";clicked=>{root.due-value=root.time-after(10);} }
-        Action {x:parent.width - 112px;y:84px;width:65px;height:26px;label:"1 小时后";clicked=>{root.due-value=root.time-after(60);} }
-        Action {x:parent.width - 46px;y:84px;width:46px;height:26px;label:"清除";clicked=>{root.due-value="";} }
-        Field { y:114px;hint:"年-月-日 时:分   例如 2027-01-05 09:30";value <=> root.due-value;
+        Caption {x:0;y:86px;height:26px;text:@tr("todo" => "事件时间（可选）");font-size:12px;color:Theme.muted;}
+        Action {x:parent.width - 178px;y:84px;width:66px;height:26px;label:@tr("todo" => "10 分后");clicked=>{root.due-value=root.time-after(10);} }
+        Action {x:parent.width - 112px;y:84px;width:65px;height:26px;label:@tr("todo" => "1 小时后");clicked=>{root.due-value=root.time-after(60);} }
+        Action {x:parent.width - 46px;y:84px;width:46px;height:26px;label:@tr("todo" => "清除");clicked=>{root.due-value="";} }
+        Field { y:114px;hint:@tr("todo" => "年-月-日 时:分   例如 2027-01-05 09:30");value <=> root.due-value;
             active=>{root.focus-window();} submit=>{root.update("save");} cancel=>{root.cancel-edit();} }
-        Caption {x:0;y:156px;height:26px;text:"提醒 · 提前时间";font-size:12px;color:Theme.muted;}
+        Caption {x:0;y:156px;height:26px;text:@tr("todo" => "提醒 · 提前时间");font-size:12px;color:Theme.muted;}
         Action {x:parent.width - 79px;y:155px;height:26px;width:79px;icon:@image-url("../assets/icons/star.svg");icon-size:14px;
-            label:"重要";selected:root.draft.important;clicked=>{root.draft.important=!root.draft.important;} }
-        for name[i] in ["关闭","准时","5分","10分","30分","1小时"]: Action {
+            label:@tr("todo" => "重要");selected:root.draft.important;clicked=>{root.draft.important=!root.draft.important;} }
+        for name[i] in [@tr("todo" => "关闭"),@tr("todo" => "准时"),@tr("todo" => "5分"),@tr("todo" => "10分"),@tr("todo" => "30分"),@tr("todo" => "1小时")]: Action {
             x:i*(parent.width/6);width:parent.width/6 - 1px;height:30px;y:187px;label:name;
             selected:root.draft.lead==root.minutes[i];enabled:root.due-value!="";
             clicked=>{root.draft.lead=root.minutes[i];}
         }
-        if root.confirming: Caption {x:0;y:225px;height:27px;text:"确定删除这条待办事件？";color:Theme.ink;}
-        if root.draft.id>0 && !root.confirming: Action { x:0;y:parent.height - 35px;width:56px;label:"删除";tint:#ed7474;clicked=>{root.error-text="";root.confirming=true;} }
-        Action {x:parent.width - 160px;y:parent.height - 35px;width:65px;label:"取消";clicked=>{if root.confirming {root.confirming=false;}else{root.cancel-edit();}}}
-        Action {x:parent.width - 88px;y:parent.height - 35px;width:88px;label:root.confirming ? "确认删除" : "保存";primary:true;
+        if root.confirming: Caption {x:0;y:225px;height:27px;text:@tr("todo" => "确定删除这条待办事件？");color:Theme.ink;}
+        if root.draft.id>0 && !root.confirming: Action { x:0;y:parent.height - 35px;width:56px;label:@tr("todo" => "删除");tint:#ed7474;clicked=>{root.error-text="";root.confirming=true;} }
+        Action {x:parent.width - 160px;y:parent.height - 35px;width:65px;label:@tr("todo" => "取消");clicked=>{if root.confirming {root.confirming=false;}else{root.cancel-edit();}}}
+        Action {x:parent.width - 88px;y:parent.height - 35px;width:88px;label:root.confirming ? @tr("todo" => "确认删除") : @tr("todo" => "保存");primary:true;
             clicked=>{root.update(root.confirming ? "delete" : "save");}}
     }
     if root.error-text!="": Caption {x:15px;y:parent.height - 90px;height:27px;width:parent.width - 30px;text:root.error-text;color:#ed7474;}
@@ -139,17 +139,17 @@ export component TodoCard inherits Rectangle {
 }
 
 export component ReminderWindow inherits Window {
-    title:"Boom 桌面 · 待办提醒";icon:@image-url("../assets/logo.svg");
+    title:@tr("todo" => "Boom 桌面 · 待办提醒");icon:@image-url("../assets/logo.svg");
     preferred-width:410px;preferred-height:225px;min-width:385px;min-height:210px;
     always-on-top:true;default-font-family:"Microsoft YaHei UI";background:Theme.surface;
     in-out property <Scheme> palette <=> Theme.palette;
     in property <TodoItem> event;
     in property <string> message;
     callback respond(int);
-    Caption {x:21px;y:14px;height:24px;text:"待办提醒   ·   "+root.event.due;color:Theme.accent;font-weight:600;}
+    Caption {x:21px;y:14px;height:24px;text:@tr("todo" => "待办提醒   ·   ")+root.event.due;color:Theme.accent;font-weight:600;}
     Text {x:21px;y:48px;width:parent.width - 42px;height:54px;text:root.event.title;font-size:18px;font-weight:600;wrap:word-wrap;overflow:elide;color:Theme.ink;}
     Caption {x:21px;y:108px;width:parent.width - 42px;height:33px;text:root.message!="" ? root.message : root.event.note;color:Theme.muted;}
-    Action {x:16px;y:parent.height - 54px;width:72px;label:"关闭";clicked=>{root.respond(0);} }
-    Action {x:parent.width - 221px;y:parent.height - 54px;width:105px;label:"延后 10 分钟";outlined:true;clicked=>{root.respond(1);} }
-    Action {x:parent.width - 106px;y:parent.height - 54px;width:86px;label:"完成";primary:true;clicked=>{root.respond(2);} }
+    Action {x:16px;y:parent.height - 54px;width:72px;label:@tr("todo" => "关闭");clicked=>{root.respond(0);} }
+    Action {x:parent.width - 221px;y:parent.height - 54px;width:105px;label:@tr("todo" => "延后 10 分钟");outlined:true;clicked=>{root.respond(1);} }
+    Action {x:parent.width - 106px;y:parent.height - 54px;width:86px;label:@tr("todo" => "完成");primary:true;clicked=>{root.respond(2);} }
 }

@@ -44,7 +44,10 @@ pub fn show(manager: &AppWindow, state: &Rc<RefCell<Workspace>>) -> Result<Welco
             return;
         };
         let picker = rfd::FileDialog::new()
-            .set_title("映射文件夹，保留原位置")
+            .set_title(crate::i18n::choose(
+                "映射文件夹，保留原位置",
+                "Link folder without moving files",
+            ))
             .set_parent(&w.window().window_handle());
         if let Some(path) = picker.pick_folder() {
             match app.map_path(&main, &path) {

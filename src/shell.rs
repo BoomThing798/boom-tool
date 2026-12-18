@@ -59,7 +59,13 @@ fn checked(path: &Path) -> Result<HSTRING, String> {
 
 /// 始终交给系统处理文件本身，保留 .lnk 的参数、工作目录和用户的文件关联。
 pub fn open(path: &Path) -> Result<(), String> {
-    let name = checked(path)?;
+    execute(checked(path)?, path)
+}
+pub fn releases() -> Result<(), String> {
+    let url = "https://github.com/BoomThing798/boom-tool/releases";
+    execute(HSTRING::from(url), Path::new(url))
+}
+fn execute(name: HSTRING, path: &Path) -> Result<(), String> {
     let _com = Apartment::enter()?;
     let code = unsafe {
         ShellExecuteW(

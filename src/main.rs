@@ -11,11 +11,13 @@ mod drag_preview;
 mod drop_jobs;
 mod drop_target;
 mod group_icon;
+mod i18n;
 mod identity;
 mod layout;
 mod loader;
 mod manager_paint;
 mod monitor;
+mod panels;
 mod preferences;
 mod public_restore;
 mod relocate;
@@ -31,6 +33,7 @@ mod tabs;
 mod todo;
 mod tool;
 mod tray;
+mod update;
 mod welcome;
 mod widgets;
 mod workspace;
@@ -65,6 +68,7 @@ fn run() -> Outcome {
     if std::env::args_os().any(|a| a == "--quit") {
         return tray::request_exit();
     }
+    update::finish().map_err(|e| e.to_string())?;
     if tray::is_running()? {
         return Ok(());
     }
@@ -121,6 +125,7 @@ fn run() -> Outcome {
     }
     let mut check = diagnostics::Check::requested();
     let mut tool = tool::Tools::default();
+    let mut updater = update::Updater::new();
     let timer = Timer::default();
     let mut last_window = None;
     let mut next_system_check = std::time::Instant::now();
@@ -175,6 +180,7 @@ fn run() -> Outcome {
                 }
                 report(&w, Err(error));
             }
+            updater.tick(&w, layers.jobs.busy());
             if let Some(c) = check.as_mut() {
                 c.tick(
                     &w,

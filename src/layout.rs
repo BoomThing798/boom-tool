@@ -83,7 +83,14 @@ pub fn fit((x, y, width, height): Rect, areas: &[Rect]) -> Rect {
 }
 
 /// 只移动抓住的边。以按下时的显示器为界，避免跨屏后对边跳动。
-pub fn resize(initial: Rect, edge: i32, delta: (i32, i32), scale: f32, areas: &[Rect]) -> Rect {
+pub fn resize(
+    initial: Rect,
+    minimum: (i32, i32),
+    edge: i32,
+    delta: (i32, i32),
+    scale: f32,
+    areas: &[Rect],
+) -> Rect {
     let Some((ax, ay, aw, ah)) = work_area(initial, areas) else {
         return initial;
     };
@@ -100,8 +107,8 @@ pub fn resize(initial: Rect, edge: i32, delta: (i32, i32), scale: f32, areas: &[
             _ => (pos, size),
         }
     };
-    let (x, w) = axis(x, w, delta.0, ax, ax + aw, 210, edge & 3);
-    let (y, h) = axis(y, h, delta.1, ay, ay + ah, 140, (edge >> 2) & 3);
+    let (x, w) = axis(x, w, delta.0, ax, ax + aw, minimum.0, edge & 3);
+    let (y, h) = axis(y, h, delta.1, ay, ay + ah, minimum.1, (edge >> 2) & 3);
     (x, y, w, h)
 }
 
@@ -326,23 +333,36 @@ mod tests {
             (9, (120, 100, 380, 330)),
             (10, (100, 100, 420, 330)),
         ] {
-            assert_eq!(resize(start, edge, (20, 30), 1., &[PRIMARY]), expected);
+            assert_eq!(
+                resize(start, (210, 140), edge, (20, 30), 1., &[PRIMARY]),
+                expected
+            );
         }
     }
     #[test]
     fn resize_against_screen_edges_and_minimum_size() {
         let start = (-400, 520, 400, 300);
         assert_eq!(
-            resize(start, 5, (-2000, -1000), 1.25, &[PRIMARY, LEFT]),
+            resize(start, (210, 140), 5, (-2000, -1000), 1.25, &[PRIMARY, LEFT]),
             LEFT
         );
         assert_eq!(
-            resize(start, 5, (999, 999), 1.25, &[PRIMARY, LEFT]),
+            resize(start, (210, 140), 5, (999, 999), 1.25, &[PRIMARY, LEFT]),
             (-263, 645, 263, 175)
         );
-        assert_eq!(resize(start, 10, (999, 999), 1.25, &[PRIMARY, LEFT]), start);
         assert_eq!(
-            resize((1520, 0, 400, 300), 1, (-125, 100), 1.25, &[PRIMARY]),
+            resize(start, (210, 140), 10, (999, 999), 1.25, &[PRIMARY, LEFT]),
+            start
+        );
+        assert_eq!(
+            resize(
+                (1520, 0, 400, 300),
+                (210, 140),
+                1,
+                (-125, 100),
+                1.25,
+                &[PRIMARY]
+            ),
             (1395, 0, 525, 300)
         );
     }

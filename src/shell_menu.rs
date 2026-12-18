@@ -92,22 +92,38 @@ fn build(path: &Path, starred: bool, managed: bool) -> Result<(IContextMenu, Men
     .ok()
     .map_err(|e| format!("读取系统菜单失败，{e}"))?;
     let extra = Menu::new()?;
-    extra.append(MF_STRING, (APP + 2) as usize, "在资源管理器中显示")?;
+    extra.append(
+        MF_STRING,
+        (APP + 2) as usize,
+        crate::i18n::choose("在资源管理器中显示", "Show in Explorer"),
+    )?;
     extra.append(
         MF_STRING,
         (APP + 3) as usize,
         if starred {
-            "取消收藏"
+            crate::i18n::choose("取消收藏", "Remove from favorites")
         } else {
-            "添加收藏"
+            crate::i18n::choose("添加收藏", "Add to favorites")
         },
     )?;
     if managed {
-        extra.append(MF_STRING, (APP + 4) as usize, "移到其他格子…")?;
-        extra.append(MF_STRING, (APP + 5) as usize, "移回原位置")?;
+        extra.append(
+            MF_STRING,
+            (APP + 4) as usize,
+            crate::i18n::choose("移到其他格子…", "Move to another box…"),
+        )?;
+        extra.append(
+            MF_STRING,
+            (APP + 5) as usize,
+            crate::i18n::choose("移回原位置", "Restore original location"),
+        )?;
     }
     menu.append(MF_SEPARATOR, 0, "")?;
-    menu.append(MF_POPUP, extra.0 as usize, "Boom 桌面")?;
+    menu.append(
+        MF_POPUP,
+        extra.0 as usize,
+        crate::i18n::choose("Boom 桌面", "Boom Desktop"),
+    )?;
     std::mem::forget(extra); // 父菜单接管子菜单的所有权。
     Ok((shell, menu))
 }

@@ -285,10 +285,7 @@ mod win {
     impl Inner {
         fn notification(&self) -> NOTIFYICONDATAW {
             let mut tip = [0u16; 128];
-            for (slot, ch) in tip
-                .iter_mut()
-                .zip("Boom 桌面 · 左键显隐格子，右键打开菜单".encode_utf16())
-            {
+            for (slot, ch) in tip.iter_mut().zip("Boom Desktop".encode_utf16()) {
                 *slot = ch;
             }
             NOTIFYICONDATAW {
@@ -377,7 +374,28 @@ mod win {
                 .enumerate()
                 .map(|(i, (title, command))| {
                     let id = if command.is_some() { i as u32 + 1 } else { 0 };
-                    (id, title.to_string(), false)
+                    (
+                        id,
+                        crate::i18n::choose(
+                            title,
+                            match *title {
+                                "显示 / 隐藏格子" => "Show / hide boxes",
+                                "新建格子" => "New box",
+                                "映射文件夹" => "Link folder",
+                                "管理图标" => "Manage icons",
+                                "设置…" => "Settings…",
+                                "全部收起" => "Collapse all",
+                                "全部展开" => "Expand all",
+                                "重置布局" => "Reset layout",
+                                "刷新桌面" => "Refresh desktop",
+                                "还原全部图标…" => "Restore all icons…",
+                                "退出 Boom 桌面" => "Quit Boom Desktop",
+                                _ => title,
+                            },
+                        )
+                        .to_string(),
+                        false,
+                    )
                 })
                 .collect();
             let id = self.popup(&items)?;

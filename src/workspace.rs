@@ -222,7 +222,14 @@ impl Workspace {
             self.cat.mapped = mappings;
             self.reload_icons(w, &previous);
             if force {
-                self.notify(w, format!("已刷新，共 {} 个图标", self.cat.entries.len()));
+                self.notify(
+                    w,
+                    if crate::i18n::en() {
+                        format!("Refreshed · {} icons", self.cat.entries.len())
+                    } else {
+                        format!("已刷新，共 {} 个图标", self.cat.entries.len())
+                    },
+                );
             }
         }
         Ok(())

@@ -103,7 +103,7 @@ component EntryCell inherits Rectangle {
 export struct TabSpan { left: length, size: length }
 
 export component BoxWindow inherits Window {
-    title: "Boom 桌面 · " + group.title;
+    title: @tr("widget" => "Boom 桌面 · ") + group.title;
     icon: @image-url("../assets/logo.svg");
     no-frame: true;
     background: transparent;
@@ -220,14 +220,14 @@ export component BoxWindow inherits Window {
         request(cmd,t) => {return root.todo-command(cmd,t);}
         time-after(m) => {return root.todo-time(m);}
         focus-window => {root.action("focus-name",-1);}
-        Handle { x: 0; y: 0; width: parent.width - 103px; height: 44px; mode: 0; mouse-cursor: move; gesture(k,p,i) => { root.gesture(k,p,i); } }
-        Control { x: parent.width - 39px; y: 9px; ink: Theme.muted; hint: "隐藏待办事件";
+        Handle { enabled: !root.locked; x: 0; y: 0; width: parent.width - 112px; height: 44px; mode: 0; mouse-cursor: move; gesture(k,p,i) => { root.gesture(k,p,i); } }
+        Control { x: parent.width - 39px; y: 9px; ink: Theme.muted; hint: @tr("widget" => "隐藏待办事件");
             icon: @image-url("../assets/icons/close.svg"); run => { root.action("hide",-1); } }
     }
     if root.group.id == -1: MonitorCard {
         usage: root.usage;
-        Handle { mode: 0; mouse-cursor: move; gesture(k,p,i) => {root.gesture(k,p,i);} }
-        Control { x: parent.width - 37px; y: 8px; ink: Theme.muted; hint: "隐藏系统监控";
+        Handle { enabled: !root.locked; mode: 0; mouse-cursor: move; gesture(k,p,i) => {root.gesture(k,p,i);} }
+        Control { x: parent.width - 37px; y: 8px; ink: Theme.muted; hint: @tr("widget" => "隐藏系统监控");
             icon: @image-url("../assets/icons/close.svg"); run => {root.action("hide",-1);} }
     }
     Rectangle {
@@ -290,7 +290,7 @@ export component BoxWindow inherits Window {
                     x: 7px; width: parent.width - 14px; text <=> root.draft;
                     color: root.ink; font-size: 13px; single-line: true; vertical-alignment: center;
                     selection-background-color: Theme.accent; selection-foreground-color: Theme.on-accent;
-                    accessible-label: "修改标签名称";
+                    accessible-label: @tr("widget" => "修改标签名称");
                     accepted => {root.action("rename",root.editing-id);}
                     key-pressed(e) => {
                         if e.text == Key.Escape {root.editing-id = -1;return accept;}
@@ -300,23 +300,23 @@ export component BoxWindow inherits Window {
                 }
             }
             if root.tabbed && head.more && root.editing-id < 0: Control {
-                x: plus.x - 27px; ink: root.ink; hint: "下一个标签";
+                x: plus.x - 27px; ink: root.ink; hint: @tr("widget" => "下一个标签");
                 icon: @image-url("../assets/icons/right.svg");
                 run => {root.action("tab",root.tabs[mod(root.active-tab + 1,root.tabs.length)].id);}
             }
             plus := Control {
                 visible: root.width >= 205px;
-                x: menu.x - (root.width >= 205px ? 29px : 0px); ink: root.ink; hint: "添加标签页";
+                x: menu.x - (root.width >= 205px ? 29px : 0px); ink: root.ink; hint: @tr("widget" => "添加标签页");
                 icon: @image-url("../assets/icons/plus.svg");
                 run => {root.action("add-tab",-1);}
             }
             menu := Control {
-                x: parent.width - 65px; ink: root.ink; hint: "格子菜单";
+                x: parent.width - 65px; ink: root.ink; hint: @tr("widget" => "格子菜单");
                 icon: @image-url("../assets/icons/menu.svg");
                 run => { root.action("menu",-1); }
             }
             Control {
-                x: parent.width - 36px; ink: root.ink; hint: root.folded ? "展开" : "收起";
+                x: parent.width - 36px; ink: root.ink; hint: root.folded ? @tr("widget" => "展开") : @tr("widget" => "收起");
                 icon: root.folded ? @image-url("../assets/icons/down.svg") : @image-url("../assets/icons/up.svg");
                 run => { root.action("fold",-1); }
             }
@@ -368,39 +368,19 @@ export component BoxWindow inherits Window {
             y: 50px; height: max(1px, parent.height - 60px); width: parent.width - 27px;
             Text {
                 y: parent.height / 2 - 23px;
-                text: root.shown.mapped ? "文件夹为空或暂时不可用" : root.previewing || root.highlight ? "松开即可收纳" : root.collecting ? "正在收纳…" : "从桌面拖入图标";
+                text: root.shown.mapped ? @tr("widget" => "文件夹为空或暂时不可用") : root.previewing || root.highlight ? @tr("widget" => "松开即可收纳") : root.collecting ? @tr("widget" => "正在收纳…") : @tr("widget" => "从桌面拖入图标");
                 font-size: 14px; font-weight: 600; color: Theme.text;
             }
             Text {
                 y: parent.height / 2 + 5px;
-                text: root.shown.mapped ? "映射文件夹 · 只读" : root.restore-on-exit ? "退出时恢复桌面图标" : "退出后保留收纳";
+                text: root.shown.mapped ? @tr("widget" => "映射文件夹 · 只读") : root.restore-on-exit ? @tr("widget" => "退出时恢复桌面图标") : @tr("widget" => "退出后保留收纳");
                 font-size: 12px; color: Theme.muted;
-            }
-        }
-        // 左、右、上、下分别为 1、2、4、8。角落同时调整两个方向。
-        if !root.locked: Rectangle {
-            if !root.folded: Glyph {
-                x: parent.width - 19px; y: parent.height - 19px;
-                size: 14px; source: @image-url("../assets/icons/grip.svg"); colorize: root.ink.with-alpha(0.36);
-            }
-            for edge in [1,2,4,8,5,6,9,10]: Handle {
-                private property <bool> side: edge == 1 || edge == 2;
-                private property <bool> corner: edge == 5 || edge == 6 || edge == 9 || edge == 10;
-                private property <length> reach: edge == 10 ? 24px : 16px;
-                enabled: !root.folded || side;
-                mode: 1; index: edge;
-                width: corner ? reach : side ? 6px : parent.width;
-                height: corner ? reach : side ? parent.height : 6px;
-                x: edge == 2 || edge == 6 || edge == 10 ? parent.width - self.width : 0px;
-                y: edge == 8 || edge == 9 || edge == 10 ? parent.height - self.height : 0px;
-                mouse-cursor: side ? ew-resize : !corner ? ns-resize : edge == 5 || edge == 10 ? nwse-resize : nesw-resize;
-                gesture(k,p,i) => {root.gesture(k,p,i);}
             }
         }
         if !root.folded && ((root.highlight || root.collecting) ? root.shown.entries.length > 0 : root.toast != ""): Rectangle {
             y: parent.height - 45px; height: 31px; width: min(235px,parent.width - 27px);
             border-radius: Theme.small; background: Theme.ink;
-            Text { width: parent.width - 12px; text: root.previewing || root.highlight ? "松开即可收纳" : root.collecting ? "正在收纳…" : root.toast; color: Theme.surface; horizontal-alignment: center; font-size: 12px; overflow: elide; }
+            Text { width: parent.width - 12px; text: root.previewing || root.highlight ? @tr("widget" => "松开即可收纳") : root.collecting ? @tr("widget" => "正在收纳…") : root.toast; color: Theme.surface; horizontal-alignment: center; font-size: 12px; overflow: elide; }
         }
         if !root.native-preview && root.drag-index >= 0 && root.drag-index < root.icons.length: Image {
             x: root.drag-x + 7px; y: root.drag-y + 7px; width: 31px; height: 31px;
@@ -440,7 +420,7 @@ export component BoxWindow inherits Window {
                 }
                 merge-label := Text {
                     x: 39px; width: parent.width - 48px; font-size: 12px; color: Theme.surface;
-                    text: (root.merge-progress >= 1 ? "松开合并 · " : "停留合并 · ") + root.merge-name;
+                    text: (root.merge-progress >= 1 ? @tr("widget" => "松开合并 · ") : @tr("widget" => "停留合并 · ")) + root.merge-name;
                     overflow: elide;
                 }
                 Rectangle { x: 0; y: parent.height - 3px; height: 3px;
@@ -448,4 +428,31 @@ export component BoxWindow inherits Window {
             }
         }
     }
+    if root.group.id < 0: Control {
+        x: parent.width - (root.group.id == -2 ? 111px : 71px); y: 9px;
+        ink: root.locked ? Theme.accent : Theme.muted;
+        hint: root.locked ? @tr("widget" => "解锁位置和大小") : @tr("widget" => "锁定位置和大小");
+        icon: root.locked ? @image-url("../assets/icons/lock.svg") : @image-url("../assets/icons/unlock.svg");
+        run => {root.action("lock",-1);}
+    }
+        // 左、右、上、下分别为 1、2、4、8。角落同时调整两个方向。
+        if !root.locked: Rectangle {
+            if !root.folded: Glyph {
+                x: parent.width - 19px; y: parent.height - 19px;
+                size: 14px; source: @image-url("../assets/icons/grip.svg"); colorize: root.ink.with-alpha(0.36);
+            }
+            for edge in [1,2,4,8,5,6,9,10]: Handle {
+                private property <bool> side: edge == 1 || edge == 2;
+                private property <bool> corner: edge == 5 || edge == 6 || edge == 9 || edge == 10;
+                private property <length> reach: edge == 10 && root.group.id > 0 ? 24px : 15px;
+                enabled: !root.folded || side;
+                mode: 1; index: edge;
+                width: corner ? reach : side ? 6px : parent.width;
+                height: corner ? reach : side ? parent.height : 6px;
+                x: edge == 2 || edge == 6 || edge == 10 ? parent.width - self.width : 0px;
+                y: edge == 8 || edge == 9 || edge == 10 ? parent.height - self.height : 0px;
+                mouse-cursor: side ? ew-resize : !corner ? ns-resize : edge == 5 || edge == 10 ? nwse-resize : nesw-resize;
+                gesture(k,p,i) => {root.gesture(k,p,i);}
+            }
+        }
 }

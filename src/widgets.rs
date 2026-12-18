@@ -72,35 +72,30 @@ impl Widget {
             let _ = ui.hide();
         })?;
         let scale = ui.window().scale_factor();
+        let candidate = |i| {
+            let mut l = layout::default_layout(i, areas[0], scale);
+            if id < 0 {
+                l.area = crate::panels::size(id, l.area, scale, areas, true);
+            }
+            l
+        };
         let fallback = (0..others.len() + 1)
-            .map(|i| {
-                let mut l = layout::default_layout(i, areas[0], scale);
-                if id == crate::todo::ID {
-                    l.area.3 = (365. * scale).round() as i32;
-                    l.area = layout::fit(l.area, areas);
-                }
-                l
-            })
+            .map(candidate)
             .find(|l| {
                 !others.iter().any(|&(x, y, w, h)| {
                     let (a, b, c, d) = l.area;
                     (a + c).min(x + w) > x.max(a) && (b + d).min(y + h) > y.max(b)
                 })
             })
-            .unwrap_or_else(|| layout::default_layout(others.len(), areas[0], scale));
+            .unwrap_or_else(|| candidate(others.len()));
         let mut layout = layout::load(db, host, areas, fallback)?;
+        if id < 0 {
+            layout.area = crate::panels::size(id, layout.area, scale, areas, false);
+        }
         if id == crate::todo::ID {
-            layout.area.3 = (365. * scale).round() as i32;
-            layout.area = layout::fit(layout.area, areas);
             crate::todo::bind(&ui, db)?;
         }
         if id == crate::monitor::ID {
-            let (x, y, width, _) = layout.area;
-            let mw = (300. * scale).round() as i32;
-            layout.area = layout::fit(
-                (x + width - mw, y, mw, (138. * scale).round() as i32),
-                areas,
-            );
             ui.set_usage(manager.get_usage());
         }
         let mut result = Self {

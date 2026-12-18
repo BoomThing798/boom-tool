@@ -14,7 +14,7 @@ export component NameField inherits Rectangle {
     border-color: Theme.accent;
     init => { input.focus(); input.select-all(); }
     if root.value == "" && input.preedit-text == "": Caption {
-        x: 12px; text: "例如，常用工具"; color: Theme.muted;
+        x: 12px; text: @tr("dialogs" => "例如，常用工具"); color: Theme.muted;
     }
     Rectangle {
         x: 12px; width: parent.width - 24px; clip: true;
@@ -24,7 +24,7 @@ export component NameField inherits Rectangle {
             single-line: true; vertical-alignment: center;
             selection-background-color: Theme.accent;
             selection-foreground-color: Theme.on-accent;
-            accessible-label: "格子名称";
+            accessible-label: @tr("dialogs" => "格子名称");
             accepted => { if root.value != "" { root.submitted(); } }
             key-pressed(e) => {
                 if e.text == Key.Escape { root.canceled(); return accept; }
@@ -94,31 +94,31 @@ export component Dialogs inherits Rectangle {
         if !root.standalone: Caption {
             x: 24px; y: 17px; height: 30px;
             color: Theme.ink; font-size: 18px; font-weight: 600;
-            text: root.page == 1 ? (root.adding-tab ? "新建标签页" : "新建收纳格子") : root.page == 2 ? "编辑格子"
-                : root.page == 3 ? "删除格子" : root.page == 5 ? "移动图标"
-                : "操作未完成";
+            text: root.page == 1 ? (root.adding-tab ? @tr("dialogs" => "新建标签页") : @tr("dialogs" => "新建收纳格子")) : root.page == 2 ? @tr("dialogs" => "编辑格子")
+                : root.page == 3 ? @tr("dialogs" => "删除格子") : root.page == 5 ? @tr("dialogs" => "移动图标")
+                : @tr("dialogs" => "操作未完成");
         }
         if !root.standalone: Action {
             x: parent.width - 49px; y: 15px;
             icon: @image-url("../assets/icons/close.svg"); tint: Theme.muted;
-            accessible-label: "关闭"; clicked => { root.page = 0; }
+            accessible-label: @tr("dialogs" => "关闭"); clicked => { root.page = 0; }
         }
 
         if root.page == 1 || root.page == 2: Rectangle {
             x: 24px; y: 62px; width: parent.width - 48px; height: parent.height - self.y - 22px;
-            Caption { x: 0px; y: 0px; height: 20px; text: root.adding-tab ? "标签名称" : "格子名称"; color: Theme.ink; font-weight: 600; }
-            Caption { y: 0px; height: 20px; width: parent.width; horizontal-alignment: right; text: "最多 18 个字符"; color: Theme.muted; font-size: 12px; }
+            Caption { x: 0px; y: 0px; height: 20px; text: root.adding-tab ? @tr("dialogs" => "标签名称") : @tr("dialogs" => "格子名称"); color: Theme.ink; font-weight: 600; }
+            Caption { y: 0px; height: 20px; width: parent.width; horizontal-alignment: right; text: @tr("dialogs" => "最多 18 个字符"); color: Theme.muted; font-size: 12px; }
             NameField {
                 y: 28px; value <=> root.draft;
                 submitted => { root.command("save"); }
                 canceled => { root.page = 0; }
             }
-            Caption { x: 0px; y: 88px; height: 20px; text: "格子颜色"; color: Theme.ink; font-weight: 600; }
+            Caption { x: 0px; y: 88px; height: 20px; text: @tr("dialogs" => "格子颜色"); color: Theme.ink; font-weight: 600; }
             for color-value[i] in root.colors: Rectangle {
                 x: (parent.width - self.width) * i / max(1, root.colors.length - 1);
                 y: 115px; width: 34px; height: 36px;
                 accessible-role: button;
-                accessible-label: "格子颜色 " + (i + 1);
+                accessible-label: @tr("dialogs" => "格子颜色 ") + (i + 1);
                 accessible-action-default => { root.tone = i; }
                 Rectangle {
                     width: hover.has-hover || root.tone == i ? 30px : 26px; height: self.width;
@@ -132,38 +132,38 @@ export component Dialogs inherits Rectangle {
                 ink: root.colors[root.tone]; import-icon => { root.command("import-icon"); }
             }
             if root.page == 1: Caption {
-                x: 0px; y: 289px; height: 25px; text: "拖入的文件会移到收纳文件夹。右键图标可移回原位置。"; color: Theme.muted;
+                x: 0px; y: 289px; height: 25px; text: @tr("dialogs" => "拖入的文件会移到收纳文件夹。右键图标可移回原位置。"); color: Theme.muted;
             }
             if root.page == 2: Action {
                 x: -6px; y: 285px; width: root.edit-mapped ? 118px : 132px;
-                label: root.edit-mapped ? "打开映射目录" : "打开收纳文件夹";
+                label: root.edit-mapped ? @tr("dialogs" => "打开映射目录") : @tr("dialogs" => "打开收纳文件夹");
                 icon: @image-url("../assets/icons/open.svg"); tint: Theme.accent; clicked => { root.command("directory"); }
             }
             if root.page == 2: Action {
-                x: 0px; y: parent.height - self.height; width: 76px; tint: Theme.dark ? #ff919a : #c94150; label: "删除格子";
+                x: 0px; y: parent.height - self.height; width: 76px; tint: Theme.dark ? #ff919a : #c94150; label: @tr("dialogs" => "删除格子");
                 clicked => { root.page = 3; }
             }
             Action {
                 x: parent.width - 174px; y: parent.height - self.height; width: 78px;
-                label: "取消"; clicked => { root.page = 0; }
+                label: @tr("dialogs" => "取消"); clicked => { root.page = 0; }
             }
             Action {
                 x: parent.width - 86px; y: parent.height - self.height; width: 86px;
-                label: root.page == 1 ? "创建" : "保存"; primary: true; enabled: root.draft != "";
+                label: root.page == 1 ? @tr("dialogs" => "创建") : @tr("dialogs" => "保存"); primary: true; enabled: root.draft != "";
                 clicked => { root.command("save"); }
             }
         }
         if root.page == 3: Rectangle {
             x: 24px; y: 62px; width: parent.width - 48px; height: 112px;
-            Caption { x: 0px; y: 0px; height: 22px; width: parent.width; text: "确定删除「" + (root.original-name == "" ? root.draft : root.original-name) + "」吗？"; color: Theme.ink; font-size: 14px; }
-            Caption { x: 0px; y: 27px; height: 22px; text: root.edit-mapped ? "只解除映射，原文件夹和其中的文件都会保留。" : "只能删除空格子。请先将里面的项目移出。"; }
-            Action { x: parent.width - 174px; y: 78px; width: 78px; label: "取消"; clicked => { root.page = 0; } }
-            Action { x: parent.width - 86px; y: 78px; width: 86px; tint: Theme.dark ? #ff919a : #c94150; label: "确认删除"; clicked => { root.command("delete"); } }
+            Caption { x: 0px; y: 0px; height: 22px; width: parent.width; text: @tr("dialogs" => "确定删除「") + (root.original-name == "" ? root.draft : root.original-name) + @tr("dialogs" => "」吗？"); color: Theme.ink; font-size: 14px; }
+            Caption { x: 0px; y: 27px; height: 22px; text: root.edit-mapped ? @tr("dialogs" => "只解除映射，原文件夹和其中的文件都会保留。") : @tr("dialogs" => "只能删除空格子。请先将里面的项目移出。"); }
+            Action { x: parent.width - 174px; y: 78px; width: 78px; label: @tr("dialogs" => "取消"); clicked => { root.page = 0; } }
+            Action { x: parent.width - 86px; y: 78px; width: 86px; tint: Theme.dark ? #ff919a : #c94150; label: @tr("dialogs" => "确认删除"); clicked => { root.command("delete"); } }
         }
         if root.page == 5: Rectangle {
             x: 14px; y: 59px; width: parent.width - 28px; height: parent.height - self.y - 16px;
-            if !root.standalone: Caption { x: 97px; y: -42px; height: 30px; text: "已选择 " + max(1, root.selected) + " 项"; color: Theme.muted; font-size: 12px; }
-            MenuRow { y: 0px; label: "移回原位置"; icon: @image-url("../assets/icons/auto.svg"); tone: Theme.accent; triggered => { root.assign(0); } }
+            if !root.standalone: Caption { x: 97px; y: -42px; height: 30px; text: @tr("dialogs" => "已选择 ") + max(1, root.selected) + @tr("dialogs" => " 项"); color: Theme.muted; font-size: 12px; }
+            MenuRow { y: 0px; label: @tr("dialogs" => "移回原位置"); icon: @image-url("../assets/icons/auto.svg"); tone: Theme.accent; triggered => { root.assign(0); } }
             list := ScrollView {
                 y: 46px; height: parent.height - self.y;
                 horizontal-scrollbar-policy: always-off;
@@ -188,7 +188,7 @@ export component Dialogs inherits Rectangle {
                     text: root.message; color: Theme.text; font-size: 14px; wrap: char-wrap;
                 }
             }
-            Action { x: parent.width - 86px; y: parent.height - self.height; width: 86px; label: "知道了"; primary: true; clicked => { root.page = 0; } }
+            Action { x: parent.width - 86px; y: parent.height - self.height; width: 86px; label: @tr("dialogs" => "知道了"); primary: true; clicked => { root.page = 0; } }
         }
     }
 }

@@ -1,0 +1,1103 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: boom-tool\n"
+"POT-Creation-Date: 2026-12-18 00:00+0000\n"
+"PO-Revision-Date: 2026-12-18 00:00+0000\n"
+"Language-Team: English\n"
+"MIME-Version: 1.0\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "app"
+msgid "Boom 桌面  ·  管理图标"
+msgstr "Manage Icons · Boom Desktop"
+
+msgctxt "app"
+msgid "Boom 桌面"
+msgstr "Boom Desktop"
+
+msgctxt "app"
+msgid "搜索图标"
+msgstr "Search icons"
+
+msgctxt "app"
+msgid "映射文件夹"
+msgstr "Link folder"
+
+msgctxt "app"
+msgid "刷新格子"
+msgstr "Refresh"
+
+msgctxt "app"
+msgid "设置"
+msgstr "Settings"
+
+msgctxt "app"
+msgid "隐藏格子"
+msgstr "Hide boxes"
+
+msgctxt "app"
+msgid "显示格子"
+msgstr "Show boxes"
+
+msgctxt "app"
+msgid "新建格子"
+msgstr "New box"
+
+msgctxt "app"
+msgid "全部分组"
+msgstr "Groups"
+
+msgctxt "app"
+msgid "全部图标"
+msgstr "All icons"
+
+msgctxt "app"
+msgid "收藏"
+msgstr "Favorites"
+
+msgctxt "app"
+msgid "多选"
+msgstr "Select"
+
+msgctxt "app"
+msgid "名称排序"
+msgstr "Name"
+
+msgctxt "app"
+msgid "最近修改"
+msgstr "Modified"
+
+msgctxt "app"
+msgid "收藏优先"
+msgstr "Favorites"
+
+msgctxt "app"
+msgid "手动排序"
+msgstr "Manual"
+
+msgctxt "app"
+msgid "全部类型"
+msgstr "All types"
+
+msgctxt "app"
+msgid "快捷方式"
+msgstr "Shortcuts"
+
+msgctxt "app"
+msgid "文件夹"
+msgstr "Folders"
+
+msgctxt "app"
+msgid "普通文件"
+msgstr "Files"
+
+msgctxt "app"
+msgid "映射项目"
+msgstr "Linked"
+
+msgctxt "app"
+msgid "已选择 "
+msgstr "Selected "
+
+msgctxt "app"
+msgid " 个图标"
+msgstr " icons"
+
+msgctxt "app"
+msgid "全选"
+msgstr "Select all"
+
+msgctxt "app"
+msgid "切换收藏"
+msgstr "Favorite"
+
+msgctxt "app"
+msgid "移动图标"
+msgstr "Move"
+
+msgctxt "app"
+msgid "取消"
+msgstr "Cancel"
+
+msgctxt "app"
+msgid "新建第一个收纳格子"
+msgstr "Create your first box"
+
+msgctxt "app"
+msgid "把图标拖进桌面上的格子，文件就会移入收纳文件夹。其他桌面图标保持原样。"
+msgstr "Drag icons into a box to move their files into storage. Other icons stay put."
+
+msgctxt "app"
+msgid "新建收纳格子"
+msgstr "New box"
+
+msgctxt "app"
+msgid "还没有收藏，右键图标可添加收藏"
+msgstr "Right-click an icon to add it to Favorites"
+
+msgctxt "app"
+msgid "没有符合条件的图标"
+msgstr "No matching icons"
+
+msgctxt "app"
+msgid "显示空格子"
+msgstr "Show empty"
+
+msgctxt "app"
+msgid "查看全部"
+msgstr "Show all"
+
+msgctxt "app"
+msgid " 个图标  ·  "
+msgstr " icons  ·  "
+
+msgctxt "app"
+msgid " 个分组"
+msgstr " groups"
+
+msgctxt "app"
+msgid "图标大小"
+msgstr "Icon size"
+
+msgctxt "board"
+msgid "在桌面显示此格子"
+msgstr "Show on desktop"
+
+msgctxt "board"
+msgid "查看所有分组"
+msgstr "Show all groups"
+
+msgctxt "board"
+msgid "展开分组"
+msgstr "Expand group"
+
+msgctxt "board"
+msgid "编辑分组"
+msgstr "Edit group"
+
+msgctxt "board"
+msgid "映射文件夹为空或暂时不可用"
+msgstr "Linked folder is empty or unavailable"
+
+msgctxt "board"
+msgid "请将图标拖入桌面上的收纳格子"
+msgstr "Drag icons to this box on your desktop"
+
+msgctxt "dialogs"
+msgid "例如，常用工具"
+msgstr "e.g. Tools"
+
+msgctxt "dialogs"
+msgid "格子名称"
+msgstr "Box name"
+
+msgctxt "dialogs"
+msgid "新建标签页"
+msgstr "New tab"
+
+msgctxt "dialogs"
+msgid "新建收纳格子"
+msgstr "New box"
+
+msgctxt "dialogs"
+msgid "编辑格子"
+msgstr "Edit box"
+
+msgctxt "dialogs"
+msgid "删除格子"
+msgstr "Delete box"
+
+msgctxt "dialogs"
+msgid "移动图标"
+msgstr "Move icons"
+
+msgctxt "dialogs"
+msgid "操作未完成"
+msgstr "Unable to complete action"
+
+msgctxt "dialogs"
+msgid "关闭"
+msgstr "Close"
+
+msgctxt "dialogs"
+msgid "标签名称"
+msgstr "Tab name"
+
+msgctxt "dialogs"
+msgid "最多 18 个字符"
+msgstr "Up to 18 characters"
+
+msgctxt "dialogs"
+msgid "格子颜色"
+msgstr "Box color"
+
+msgctxt "dialogs"
+msgid "格子颜色 "
+msgstr "Box color "
+
+msgctxt "dialogs"
+msgid "拖入的文件会移到收纳文件夹。右键图标可移回原位置。"
+msgstr "Dropped files move to storage. Right-click to restore them."
+
+msgctxt "dialogs"
+msgid "打开映射目录"
+msgstr "Open linked folder"
+
+msgctxt "dialogs"
+msgid "打开收纳文件夹"
+msgstr "Open storage folder"
+
+msgctxt "dialogs"
+msgid "取消"
+msgstr "Cancel"
+
+msgctxt "dialogs"
+msgid "创建"
+msgstr "Create"
+
+msgctxt "dialogs"
+msgid "保存"
+msgstr "Save"
+
+msgctxt "dialogs"
+msgid "确定删除「"
+msgstr "Delete “"
+
+msgctxt "dialogs"
+msgid "」吗？"
+msgstr "”?"
+
+msgctxt "dialogs"
+msgid "只解除映射，原文件夹和其中的文件都会保留。"
+msgstr "Only the link is removed. All files stay in their folder."
+
+msgctxt "dialogs"
+msgid "只能删除空格子。请先将里面的项目移出。"
+msgstr "Move all items out of the box before deleting it."
+
+msgctxt "dialogs"
+msgid "确认删除"
+msgstr "Delete"
+
+msgctxt "dialogs"
+msgid "已选择 "
+msgstr "Selected "
+
+msgctxt "dialogs"
+msgid " 项"
+msgstr " items"
+
+msgctxt "dialogs"
+msgid "移回原位置"
+msgstr "Restore"
+
+msgctxt "dialogs"
+msgid "知道了"
+msgstr "OK"
+
+msgctxt "group-icon"
+msgid "网格"
+msgstr "Grid"
+
+msgctxt "group-icon"
+msgid "文件夹"
+msgstr "Folder"
+
+msgctxt "group-icon"
+msgid "游戏"
+msgstr "Games"
+
+msgctxt "group-icon"
+msgid "代码"
+msgstr "Code"
+
+msgctxt "group-icon"
+msgid "聊天"
+msgstr "Chat"
+
+msgctxt "group-icon"
+msgid "电脑"
+msgstr "Desktop"
+
+msgctxt "group-icon"
+msgid "图片"
+msgstr "Photos"
+
+msgctxt "group-icon"
+msgid "收藏"
+msgstr "Favorite"
+
+msgctxt "group-icon"
+msgid "文档"
+msgstr "Document"
+
+msgctxt "group-icon"
+msgid "标签"
+msgstr "Tag"
+
+msgctxt "group-icon"
+msgid "链接"
+msgstr "Link"
+
+msgctxt "group-icon"
+msgid "分组"
+msgstr "Group"
+
+msgctxt "group-icon"
+msgid "设置"
+msgstr "Settings"
+
+msgctxt "group-icon"
+msgid "整理"
+msgstr "Organize"
+
+msgctxt "group-icon"
+msgid "搜索"
+msgstr "Search"
+
+msgctxt "group-icon"
+msgid "自定义"
+msgstr "Custom"
+
+msgctxt "group-icon"
+msgid "格子图标"
+msgstr "Box icon"
+
+msgctxt "group-icon"
+msgid "更换图片…"
+msgstr "Replace…"
+
+msgctxt "group-icon"
+msgid "从本地导入…"
+msgstr "Import…"
+
+msgctxt "group-icon"
+msgid "导入图标"
+msgstr "Import icon"
+
+msgctxt "monitor"
+msgid "系统监控"
+msgstr "System monitor"
+
+msgctxt "monitor"
+msgid "内存"
+msgstr "Memory"
+
+msgctxt "palette"
+msgid "十六进制色值"
+msgstr "Hex color"
+
+msgctxt "palette"
+msgid "请输入 # 和 6 位十六进制数字，例如 #495BD2。"
+msgstr "Enter # and six hex digits, e.g. #495BD2."
+
+msgctxt "palette"
+msgid "自定义配色"
+msgstr "Colors"
+
+msgctxt "palette"
+msgid "点击色块立即应用，也可以输入色值后按回车。"
+msgstr "Choose a swatch or type a hex code and press Enter."
+
+msgctxt "palette"
+msgid "恢复默认配色"
+msgstr "Reset colors"
+
+msgctxt "palette"
+msgid "背景色"
+msgstr "Background"
+
+msgctxt "palette"
+msgid "文字颜色"
+msgstr "Text"
+
+msgctxt "palette"
+msgid "强调色"
+msgstr "Accent"
+
+msgctxt "palette"
+msgid "色值格式为 #RRGGBB，例如 #495BD2。"
+msgstr "Use #RRGGBB, e.g. #495BD2."
+
+msgctxt "palette"
+msgid "预览"
+msgstr "Preview"
+
+msgctxt "palette"
+msgid "常用工具"
+msgstr "Tools"
+
+msgctxt "palette"
+msgid "3 个项目"
+msgstr "3 items"
+
+msgctxt "settings"
+msgid "设置"
+msgstr "Settings"
+
+msgctxt "settings"
+msgid "关闭设置"
+msgstr "Close settings"
+
+msgctxt "settings"
+msgid "常规"
+msgstr "General"
+
+msgctxt "settings"
+msgid "外观"
+msgstr "Style"
+
+msgctxt "settings"
+msgid "自定义配色"
+msgstr "Colors"
+
+msgctxt "settings"
+msgid "文件与交互"
+msgstr "Controls"
+
+msgctxt "settings"
+msgid "组件"
+msgstr "Widgets"
+
+msgctxt "settings"
+msgid "使用指南"
+msgstr "Help"
+
+msgctxt "settings"
+msgid "登录时启动"
+msgstr "Start at login"
+
+msgctxt "settings"
+msgid "登录 Windows 后自动启动 Boom 桌面"
+msgstr "Start Boom Desktop when you sign in to Windows"
+
+msgctxt "settings"
+msgid "启动时打开管理窗口"
+msgstr "Open manager on startup"
+
+msgctxt "settings"
+msgid "关闭后直接显示已固定的桌面格子"
+msgstr "When off, only pinned boxes appear"
+
+msgctxt "settings"
+msgid "自动刷新"
+msgstr "Auto refresh"
+
+msgctxt "settings"
+msgid "定期检查收纳文件夹和映射目录的变化"
+msgstr "Check storage and linked folders for changes"
+
+msgctxt "settings"
+msgid "刷新间隔"
+msgstr "Refresh interval"
+
+msgctxt "settings"
+msgid "间隔越长，后台检查次数越少"
+msgstr "Longer intervals reduce background checks"
+
+msgctxt "settings"
+msgid "3 秒"
+msgstr "3 s"
+
+msgctxt "settings"
+msgid "5 秒"
+msgstr "5 s"
+
+msgctxt "settings"
+msgid "15 秒"
+msgstr "15 s"
+
+msgctxt "settings"
+msgid "30 秒"
+msgstr "30 s"
+
+msgctxt "settings"
+msgid "显示隐藏的空格子"
+msgstr "Show empty boxes"
+
+msgctxt "settings"
+msgid "在管理窗口中保留未固定的空格子"
+msgstr "Include empty, unpinned boxes in the manager"
+
+msgctxt "settings"
+msgid "退出时恢复桌面图标"
+msgstr "Restore desktop icons on exit"
+
+msgctxt "settings"
+msgid "下次启动重新收纳原件。写回公共桌面可能需要授权。"
+msgstr "Collect originals on startup. Public Desktop may need permission."
+
+msgctxt "settings"
+msgid "退出后保留收纳，下次启动直接显示。"
+msgstr "Keep items in storage between sessions."
+
+msgctxt "settings"
+msgid "本地数据目录"
+msgstr "Local data"
+
+msgctxt "settings"
+msgid "打开"
+msgstr "Open"
+
+msgctxt "settings"
+msgid "界面与格子圆角"
+msgstr "Corner radius"
+
+msgctxt "settings"
+msgid "调到 0 即为直角"
+msgstr "Set to 0 for square corners"
+
+msgctxt "settings"
+msgid "直角"
+msgstr "Square"
+
+msgctxt "settings"
+msgid "圆角"
+msgstr "Round"
+
+msgctxt "settings"
+msgid "界面风格"
+msgstr "Theme"
+
+msgctxt "settings"
+msgid "管理窗口和桌面格子同步切换"
+msgstr "Applies to manager and desktop boxes"
+
+msgctxt "settings"
+msgid "跟随系统"
+msgstr "System"
+
+msgctxt "settings"
+msgid "浅色"
+msgstr "Light"
+
+msgctxt "settings"
+msgid "深色"
+msgstr "Dark"
+
+msgctxt "settings"
+msgid "自定义"
+msgstr "Custom"
+
+msgctxt "settings"
+msgid "格子不透明度"
+msgstr "Box opacity"
+
+msgctxt "settings"
+msgid "影响所有桌面格子的背景和图标"
+msgstr "Applies to both icons and backgrounds"
+
+msgctxt "settings"
+msgid "图标文字大小"
+msgstr "Label size"
+
+msgctxt "settings"
+msgid "单独调整图标下方和列表中的文字"
+msgstr "Adjust labels in grid and list view"
+
+msgctxt "settings"
+msgid "标题图标"
+msgstr "Title icons"
+
+msgctxt "settings"
+msgid "在格子名称前显示彩色图标"
+msgstr "Show a colored icon beside each box name"
+
+msgctxt "settings"
+msgid "项目数量"
+msgstr "Item count"
+
+msgctxt "settings"
+msgid "在标题旁显示格子里的项目数"
+msgstr "Show the number of items in each box header"
+
+msgctxt "settings"
+msgid "图标大小"
+msgstr "Icon size"
+
+msgctxt "settings"
+msgid "调整图标视图的显示尺寸"
+msgstr "Adjust icons in grid view"
+
+msgctxt "settings"
+msgid "小"
+msgstr "S"
+
+msgctxt "settings"
+msgid "中"
+msgstr "M"
+
+msgctxt "settings"
+msgid "大"
+msgstr "L"
+
+msgctxt "settings"
+msgid "特大"
+msgstr "XL"
+
+msgctxt "settings"
+msgid "显示文件扩展名"
+msgstr "Show file extensions"
+
+msgctxt "settings"
+msgid "快捷方式始终显示简短名称"
+msgstr "Shortcuts always use short names"
+
+msgctxt "settings"
+msgid "图标操作"
+msgstr "Icon actions"
+
+msgctxt "settings"
+msgid "单击选中，双击打开，右键显示 Windows 系统菜单"
+msgstr "Click to select, double-click to open, right-click for the Windows menu"
+
+msgctxt "settings"
+msgid "拖动时自动吸附"
+msgstr "Snap while moving"
+
+msgctxt "settings"
+msgid "靠近屏幕边缘或相邻格子时自动对齐"
+msgstr "Align boxes to screen edges and nearby boxes"
+
+msgctxt "settings"
+msgid "悬停展开"
+msgstr "Expand on hover"
+
+msgctxt "settings"
+msgid "鼠标停留在已收起的格子上时自动展开"
+msgstr "Hover over a collapsed box to open it"
+
+msgctxt "settings"
+msgid "在桌面显示 CPU 和内存监控"
+msgstr "Show system monitor"
+
+msgctxt "settings"
+msgid "关闭后保留组件位置，不影响桌面格子"
+msgstr "Keep the position when hidden"
+
+msgctxt "settings"
+msgid "在桌面显示待办事件"
+msgstr "Show tasks"
+
+msgctxt "settings"
+msgid "仅启用时弹出提醒，关闭后保留所有事件"
+msgstr "Reminders only run while this widget is enabled"
+
+msgctxt "settings"
+msgid "新事件默认提醒"
+msgstr "Default reminder for new tasks"
+
+msgctxt "settings"
+msgid "不提醒"
+msgstr "Off"
+
+msgctxt "settings"
+msgid "准时"
+msgstr "On time"
+
+msgctxt "settings"
+msgid "提前 5 分"
+msgstr "5 min"
+
+msgctxt "settings"
+msgid "提前 10 分"
+msgstr "10 min"
+
+msgctxt "settings"
+msgid "提前 30 分"
+msgstr "30 min"
+
+msgctxt "settings"
+msgid "提前 1 小时"
+msgstr "1 hour"
+
+msgctxt "settings"
+msgid "可在每条事件中单独调整。未设置时间的事件不提醒。"
+msgstr "Adjust each task individually. Tasks without a time have no reminder."
+
+msgctxt "settings"
+msgid "收纳桌面图标"
+msgstr "Collect icons"
+
+msgctxt "settings"
+msgid "新建格子后，把快捷方式、文件或文件夹拖到桌面的格子里。"
+msgstr "Create a box, then drag desktop shortcuts, files or folders into it."
+
+msgctxt "settings"
+msgid "保留原文件夹"
+msgstr "Link an existing folder"
+
+msgctxt "settings"
+msgid "选择映射文件夹，在桌面查看内容，文件路径保持不变。"
+msgstr "View its contents without moving any files."
+
+msgctxt "settings"
+msgid "调整格子"
+msgstr "Adjust boxes"
+
+msgctxt "settings"
+msgid "拖标题移动，拖右下角缩放。双击名称可编辑，双击标题空白处可收起。"
+msgstr "Drag a header to move or an edge to resize. Double-click a title to rename."
+
+msgctxt "settings"
+msgid "退出与还原"
+msgstr "Exit and restore"
+
+msgctxt "settings"
+msgid "默认退出后保留收纳。托盘菜单中的“还原全部图标”可将原件移回原位置。"
+msgstr "The tray menu can restore all items to their original locations."
+
+msgctxt "settings"
+msgid "键盘操作"
+msgstr "Shortcuts"
+
+msgctxt "settings"
+msgid "管理窗口中按 Ctrl + F 搜索，F5 刷新，Esc 返回。"
+msgstr "Ctrl+F to search, F5 to refresh, Esc to go back."
+
+msgctxt "settings"
+msgid "新建格子"
+msgstr "New box"
+
+msgctxt "todo"
+msgid "新增待办事件"
+msgstr "New task"
+
+msgctxt "todo"
+msgid "编辑待办事件"
+msgstr "Edit task"
+
+msgctxt "todo"
+msgid "待办事件"
+msgstr "Tasks"
+
+msgctxt "todo"
+msgid "新增事件"
+msgstr "New task"
+
+msgctxt "todo"
+msgid "搜索事件、备注或日期"
+msgstr "Search tasks, notes or dates"
+
+msgctxt "todo"
+msgid "全部"
+msgstr "All"
+
+msgctxt "todo"
+msgid "待办"
+msgstr "Pending"
+
+msgctxt "todo"
+msgid "已完成"
+msgstr "Done"
+
+msgctxt "todo"
+msgid "重要"
+msgstr "Important"
+
+msgctxt "todo"
+msgid "没有匹配的事件"
+msgstr "No matching tasks"
+
+msgctxt "todo"
+msgid "点击右上角 ＋ 添加第一条待办"
+msgstr "Click + to add your first task"
+
+msgctxt "todo"
+msgid "暂无相关事件"
+msgstr "No tasks here"
+
+msgctxt "todo"
+msgid "   ·   无提醒"
+msgstr "   ·   No reminder"
+
+msgctxt "todo"
+msgid "   ·   提醒 "
+msgstr "   ·   Alert "
+
+msgctxt "todo"
+msgid "准时"
+msgstr "On time"
+
+msgctxt "todo"
+msgid "未设时间"
+msgstr "No time set"
+
+msgctxt "todo"
+msgid "事件名称"
+msgstr "Task name"
+
+msgctxt "todo"
+msgid "备注（可选）"
+msgstr "Notes (optional)"
+
+msgctxt "todo"
+msgid "事件时间（可选）"
+msgstr "Due time"
+
+msgctxt "todo"
+msgid "10 分后"
+msgstr "+10 min"
+
+msgctxt "todo"
+msgid "1 小时后"
+msgstr "+1 hour"
+
+msgctxt "todo"
+msgid "清除"
+msgstr "Clear"
+
+msgctxt "todo"
+msgid "年-月-日 时:分   例如 2027-01-05 09:30"
+msgstr "YYYY-MM-DD HH:MM   e.g. 2027-01-05 09:30"
+
+msgctxt "todo"
+msgid "提醒 · 提前时间"
+msgstr "Remind me before"
+
+msgctxt "todo"
+msgid "关闭"
+msgstr "Off"
+
+msgctxt "todo"
+msgid "5分"
+msgstr "5 min"
+
+msgctxt "todo"
+msgid "10分"
+msgstr "10 min"
+
+msgctxt "todo"
+msgid "30分"
+msgstr "30 min"
+
+msgctxt "todo"
+msgid "1小时"
+msgstr "1 h"
+
+msgctxt "todo"
+msgid "确定删除这条待办事件？"
+msgstr "Delete this task?"
+
+msgctxt "todo"
+msgid "删除"
+msgstr "Delete"
+
+msgctxt "todo"
+msgid "取消"
+msgstr "Cancel"
+
+msgctxt "todo"
+msgid "确认删除"
+msgstr "Delete"
+
+msgctxt "todo"
+msgid "保存"
+msgstr "Save"
+
+msgctxt "todo"
+msgid "Boom 桌面 · 待办提醒"
+msgstr "Boom Desktop · Reminder"
+
+msgctxt "todo"
+msgid "待办提醒   ·   "
+msgstr "Reminder   ·   "
+
+msgctxt "todo"
+msgid "延后 10 分钟"
+msgstr "Snooze 10 min"
+
+msgctxt "todo"
+msgid "完成"
+msgstr "Done"
+
+msgctxt "tool"
+msgid "新建标签页"
+msgstr "New tab"
+
+msgctxt "tool"
+msgid "新建收纳格子"
+msgstr "New box"
+
+msgctxt "tool"
+msgid "编辑格子"
+msgstr "Edit box"
+
+msgctxt "tool"
+msgid "删除格子"
+msgstr "Delete box"
+
+msgctxt "tool"
+msgid "移动图标"
+msgstr "Move icons"
+
+msgctxt "tool"
+msgid "设置"
+msgstr "Settings"
+
+msgctxt "tool"
+msgid "操作未完成"
+msgstr "Unable to complete action"
+
+msgctxt "welcome"
+msgid "Boom 桌面"
+msgstr "Boom Desktop"
+
+msgctxt "welcome"
+msgid "创建第一个桌面格子"
+msgstr "Create your first box"
+
+msgctxt "welcome"
+msgid "只收纳你拖入的图标，其他桌面图标留在原位。"
+msgstr "Only icons you drag into boxes will move."
+
+msgctxt "welcome"
+msgid "格子名称"
+msgstr "Box name"
+
+msgctxt "welcome"
+msgid "最多 18 个字符"
+msgstr "Up to 18 characters"
+
+msgctxt "welcome"
+msgid "拖入的文件会移到收纳文件夹。右键图标可移回原位置。"
+msgstr "Dropped files move to storage. Right-click to restore them."
+
+msgctxt "welcome"
+msgid "创建桌面格子"
+msgstr "Create box"
+
+msgctxt "welcome"
+msgid "想查看已有文件夹并保留原路径？"
+msgstr "Keep files where they are?"
+
+msgctxt "welcome"
+msgid "映射文件夹"
+msgstr "Link folder"
+
+msgctxt "widget"
+msgid "Boom 桌面 · "
+msgstr "Boom Desktop · "
+
+msgctxt "widget"
+msgid "隐藏待办事件"
+msgstr "Hide tasks"
+
+msgctxt "widget"
+msgid "隐藏系统监控"
+msgstr "Hide monitor"
+
+msgctxt "widget"
+msgid "修改标签名称"
+msgstr "Rename tab"
+
+msgctxt "widget"
+msgid "下一个标签"
+msgstr "Next tab"
+
+msgctxt "widget"
+msgid "添加标签页"
+msgstr "Add tab"
+
+msgctxt "widget"
+msgid "格子菜单"
+msgstr "Box menu"
+
+msgctxt "widget"
+msgid "展开"
+msgstr "Expand"
+
+msgctxt "widget"
+msgid "收起"
+msgstr "Collapse"
+
+msgctxt "widget"
+msgid "文件夹为空或暂时不可用"
+msgstr "Folder is empty or unavailable"
+
+msgctxt "widget"
+msgid "松开即可收纳"
+msgstr "Release to collect"
+
+msgctxt "widget"
+msgid "正在收纳…"
+msgstr "Moving…"
+
+msgctxt "widget"
+msgid "从桌面拖入图标"
+msgstr "Drag icons here"
+
+msgctxt "widget"
+msgid "映射文件夹 · 只读"
+msgstr "Linked folder · Read only"
+
+msgctxt "widget"
+msgid "退出时恢复桌面图标"
+msgstr "Restore on exit"
+
+msgctxt "widget"
+msgid "退出后保留收纳"
+msgstr "Keep in storage on exit"
+
+msgctxt "widget"
+msgid "松开合并 · "
+msgstr "Release to merge · "
+
+msgctxt "widget"
+msgid "停留合并 · "
+msgstr "Hold to merge · "
+
+msgctxt "widget"
+msgid "解锁位置和大小"
+msgstr "Unlock position and size"
+
+msgctxt "widget"
+msgid "锁定位置和大小"
+msgstr "Lock position and size"
+
+msgctxt "settings"
+msgid "语言与更新"
+msgstr "Language & update"
+
+msgctxt "settings"
+msgid "界面语言"
+msgstr "Language"
+
+msgctxt "settings"
+msgid "切换后立即应用"
+msgstr "Applies immediately"
+
+msgctxt "settings"
+msgid "自动检查并下载更新"
+msgstr "Download updates automatically"
+
+msgctxt "settings"
+msgid "启动时和每 6 小时检查，下载校验完成后再询问是否安装。"
+msgstr "Check at startup and every 6 hours. Ask before installing."
+
+msgctxt "settings"
+msgid "Boom 桌面"
+msgstr "Boom Desktop"
+
+msgctxt "settings"
+msgid "从 GitHub 获取正式版本"
+msgstr "Stable releases from GitHub"
+
+msgctxt "settings"
+msgid "安装并重启"
+msgstr "Install & restart"
+
+msgctxt "settings"
+msgid "检查更新"
+msgstr "Check updates"
+
+msgctxt "settings"
+msgid "查看发布记录"
+msgstr "Release notes"
+
+msgctxt "settings"
+msgid "更新会保留分组、待办和现有文件。确认安装后应用将自动重启。"
+msgstr "Updates keep your boxes, tasks and files. Installation restarts the app."

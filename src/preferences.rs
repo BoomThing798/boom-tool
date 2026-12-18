@@ -125,6 +125,22 @@ fn load(db: &Storage) -> Result<Preferences, String> {
         monitor: flag("monitor", 0)?,
         todo: flag("todo", 0)?,
         todo_default: pref(db, "todo-default", 1, 5)?,
+        language: pref(
+            db,
+            "language",
+            if std::env::current_exe()
+                .ok()
+                .and_then(|p| std::fs::read_to_string(p.with_file_name("boom-language.txt")).ok())
+                .as_deref()
+                == Some("en")
+            {
+                1
+            } else {
+                0
+            },
+            1,
+        )?,
+        auto_update: flag("auto-update", 1)?,
         interval: pref(db, "interval", 1, 3)?,
         mode: pref(db, "mode", 0, 3)?,
         opacity: pref(db, "opacity", 90, 100)?.max(60),
@@ -142,6 +158,8 @@ fn load(db: &Storage) -> Result<Preferences, String> {
 
 pub fn init(db: &Storage, w: &AppWindow) -> Result<(), String> {
     let p = load(db)?;
+    crate::i18n::select(p.language)?;
+    w.set_version(env!("CARGO_PKG_VERSION").into());
     w.set_radius(pref(db, "radius", 12, 24)?);
     w.set_custom_palette(custom(&p));
     w.set_palette(palette(&p));
@@ -158,6 +176,8 @@ fn range(key: &str) -> Option<(i32, i32)> {
         "opacity" => Some((60, 100)),
         crate::session::RESTORE_ON_EXIT
         | "todo"
+        | "language"
+        | "auto-update"
         | "monitor"
         | "manage"
         | "title-icon"

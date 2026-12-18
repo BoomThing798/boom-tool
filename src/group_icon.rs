@@ -56,7 +56,11 @@ pub fn import(path: &Path) -> Result<Badge, String> {
         "png" | "jpg" | "jpeg" | "ico" | "bmp" | "webp" => {
             let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
             if file.metadata().map_err(|e| e.to_string())?.len() > 16 * 1024 * 1024 {
-                return Err("请选择 16 MB 以内的图标".into());
+                return Err(crate::i18n::choose(
+                    "请选择 16 MB 以内的图标",
+                    "Select an icon up to 16 MB",
+                )
+                .into());
             }
             let mut reader = image::ImageReader::new(std::io::BufReader::new(file))
                 .with_guessed_format()
@@ -80,10 +84,14 @@ pub fn import(path: &Path) -> Result<Badge, String> {
             );
             canvas
         }
-        _ => return Err("不支持该图标格式".into()),
+        _ => return Err(crate::i18n::choose("不支持该图标格式", "Unsupported icon format").into()),
     };
     if !icon.pixels().any(|p| p[3] > 0) {
-        return Err("图片完全透明，请选择其他图标".into());
+        return Err(crate::i18n::choose(
+            "图片完全透明，请选择其他图标",
+            "Choose a non-transparent icon",
+        )
+        .into());
     }
     Ok(custom(icon.as_raw()))
 }
@@ -91,10 +99,10 @@ pub fn import(path: &Path) -> Result<Badge, String> {
 pub fn choose(window: &slint::Window) -> Option<Badge> {
     let parent = window.window_handle();
     let path = rfd::FileDialog::new()
-        .set_title("选择格子图标")
+        .set_title(crate::i18n::choose("选择格子图标", "Select box icon"))
         .set_parent(&parent)
         .add_filter(
-            "图片、图标或程序",
+            crate::i18n::choose("图片、图标或程序", "Images, icons or programs"),
             &[
                 "png", "ico", "jpg", "jpeg", "webp", "bmp", "exe", "lnk", "url",
             ],
@@ -105,7 +113,7 @@ pub fn choose(window: &slint::Window) -> Option<Badge> {
         Err(e) => {
             rfd::MessageDialog::new()
                 .set_parent(&parent)
-                .set_title("无法导入图标")
+                .set_title(crate::i18n::choose("无法导入图标", "Could not import icon"))
                 .set_description(e)
                 .show();
             None

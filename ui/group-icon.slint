@@ -13,7 +13,7 @@ global Symbols {
         @image-url("../assets/icons/settings.svg"), @image-url("../assets/icons/organize.svg"),
         @image-url("../assets/icons/search.svg")
     ];
-    out property <[string]> labels: ["网格","文件夹","游戏","代码","聊天","电脑","图片","收藏","文档","标签","链接","分组","设置","整理","搜索","自定义"];
+    out property <[string]> labels: [@tr("group-icon" => "网格"),@tr("group-icon" => "文件夹"),@tr("group-icon" => "游戏"),@tr("group-icon" => "代码"),@tr("group-icon" => "聊天"),@tr("group-icon" => "电脑"),@tr("group-icon" => "图片"),@tr("group-icon" => "收藏"),@tr("group-icon" => "文档"),@tr("group-icon" => "标签"),@tr("group-icon" => "链接"),@tr("group-icon" => "分组"),@tr("group-icon" => "设置"),@tr("group-icon" => "整理"),@tr("group-icon" => "搜索"),@tr("group-icon" => "自定义")];
 }
 
 export component GroupIcon inherits Rectangle {
@@ -30,12 +30,12 @@ export component IconPicker inherits Rectangle {
     in property <color> ink;
     callback import-icon;
     height: 108px;
-    Caption { x: 0; y: 0; height: 23px; text: "格子图标"; font-weight: 600; color: Theme.ink; }
+    Caption { x: 0; y: 0; height: 23px; text: @tr("group-icon" => "格子图标"); font-weight: 600; color: Theme.ink; }
     Rectangle {
         x: parent.width - self.width; y: 0; width: 90px; height: 24px;
         Caption { x: 0; width: parent.width; horizontal-alignment: right; font-size: 13px;
-            color: Theme.accent; text: root.badge.picture.width > 0 ? "更换图片…" : "从本地导入…"; }
-        accessible-role: button; accessible-label: "导入图标";
+            color: Theme.accent; text: root.badge.picture.width > 0 ? @tr("group-icon" => "更换图片…") : @tr("group-icon" => "从本地导入…"); }
+        accessible-role: button; accessible-label: @tr("group-icon" => "导入图标");
         TouchArea { mouse-cursor: pointer; clicked => {root.import-icon();} }
     }
     for name[i] in Symbols.labels: Rectangle {

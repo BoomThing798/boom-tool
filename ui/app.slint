@@ -13,7 +13,7 @@ export { Usage }
 export { TodoItem, ReminderWindow } from "todo.slint";
 
 export component AppWindow inherits Window {
-    title: "Boom 桌面  ·  管理图标";
+    title: @tr("app" => "Boom 桌面  ·  管理图标");
     icon: @image-url("../assets/logo.svg");
     preferred-width: 1296px; preferred-height: 804px;
     min-width: 960px; min-height: 630px;
@@ -22,6 +22,10 @@ export component AppWindow inherits Window {
     in-out property <Scheme> palette <=> Theme.palette;
     in property <Scheme> custom-palette;
     in-out property <int> radius <=> Theme.radius;
+    in-out property <int> update-request;
+    in property <string> update-status;
+    in property <string> version;
+    in property <bool> update-ready;
     in property <Preferences> options;
     in property <Usage> usage;
     in property <bool> detached;
@@ -114,14 +118,14 @@ export component AppWindow inherits Window {
     top := Rectangle {
         x: root.margin; y: 9px; width: root.width - root.margin*2; height: 58px;
         Image { x: 0px; source: @image-url("../assets/logo.svg"); width: 36px; height: 36px; }
-        Caption { x: 47px; text: "Boom 桌面"; font-size: 19px; font-weight: 700; color: Theme.ink; }
+        Caption { x: 47px; text: @tr("app" => "Boom 桌面"); font-size: 19px; font-weight: 700; color: Theme.ink; }
 
         find := Rectangle {
-            x: 178px; width: min(340px,tools.x - self.x - 12px); height: 36px;
+            x: 199px; width: min(340px,tools.x - self.x - 12px); height: 36px;
             border-radius: Theme.small; background: Theme.surface;
             border-width: input.has-focus ? 1px : 0px; border-color: Theme.accent;
             Glyph { x: 11px; size: 17px; source: @image-url("../assets/icons/search.svg"); colorize: Theme.muted; }
-            if root.search == "": Caption { x: 37px; text: "搜索图标"; color: Theme.muted; }
+            if root.search == "": Caption { x: 37px; text: @tr("app" => "搜索图标"); color: Theme.muted; }
             if root.search == "" && self.width > 216px: Caption { x: parent.width - 56px; text: "Ctrl F"; font-size: 11px; color: Theme.muted; }
             input := TextInput {
                 x: 37px; width: parent.width - 69px; height: parent.height;
@@ -142,18 +146,18 @@ export component AppWindow inherits Window {
         }
         tools := Rectangle {
             x: parent.width - self.width; width: 460px;
-            Action { x: 224px; width: 113px; height: 36px; icon: @image-url("../assets/icons/folder.svg"); label: "映射文件夹"; clicked => {root.command("map");} }
-            Action { x: 0px; icon: @image-url("../assets/icons/refresh.svg"); accessible-label: "刷新格子"; clicked => {root.command("refresh");} }
-            Action { x: 39px; icon: @image-url("../assets/icons/settings.svg"); accessible-label: "设置"; clicked => {root.settings-page=0; root.modal = 6;} }
+            Action { x: 224px; width: 113px; height: 36px; icon: @image-url("../assets/icons/folder.svg"); label: @tr("app" => "映射文件夹"); clicked => {root.command("map");} }
+            Action { x: 0px; icon: @image-url("../assets/icons/refresh.svg"); accessible-label: @tr("app" => "刷新格子"); clicked => {root.command("refresh");} }
+            Action { x: 39px; icon: @image-url("../assets/icons/settings.svg"); accessible-label: @tr("app" => "设置"); clicked => {root.settings-page=0; root.modal = 6;} }
 
             Action {
                 x: 100px; width: 113px; height: 36px; outlined: true;
-                icon: @image-url("../assets/icons/desktop.svg"); label: root.boxes-visible ? "隐藏格子" : "显示格子";
+                icon: @image-url("../assets/icons/desktop.svg"); label: root.boxes-visible ? @tr("app" => "隐藏格子") : @tr("app" => "显示格子");
                 clicked => {keys.focus(); root.command("desktop");}
             }
             Action {
                 x: 346px; width: 114px; height: 36px; primary: true;
-                icon: @image-url("../assets/icons/plus.svg"); label: "新建格子";
+                icon: @image-url("../assets/icons/plus.svg"); label: @tr("app" => "新建格子");
                 clicked => {root.command("new");}
             }
         }
@@ -165,40 +169,40 @@ export component AppWindow inherits Window {
             Action {
                 x: 0px; width: 115px; height: 35px;
                 icon: root.single ? @image-url("../assets/icons/left.svg") : @image-url("../assets/icons/grid.svg");
-                label: root.single ? "全部分组" : "全部图标"; selected: !root.only-stars;
+                label: root.single ? @tr("app" => "全部分组") : @tr("app" => "全部图标"); selected: !root.only-stars;
                 clicked => {keys.focus();root.command("back");}
             }
             Action {
                 x: 121px; width: 98px; height: 35px;
-                icon: @image-url("../assets/icons/star.svg"); label: "收藏"; selected: root.only-stars;
+                icon: @image-url("../assets/icons/star.svg"); label: @tr("app" => "收藏"); selected: root.only-stars;
                 clicked => {keys.focus();root.command("stars");}
             }
             Action {
-                x: parent.width - 94px; width: 91px; label: "多选"; icon: @image-url("../assets/icons/select.svg");
+                x: parent.width - 94px; width: 91px; label: @tr("app" => "多选"); icon: @image-url("../assets/icons/select.svg");
                 clicked => {keys.focus();root.multi = true;}
             }
 
             OptionMenu {
                 x: parent.width - 222px; width: 108px;
                 icon: @image-url("../assets/icons/sort.svg");
-                current: root.sort-by; items: ["名称排序","最近修改","收藏优先","手动排序"];
+                current: root.sort-by; items: [@tr("app" => "名称排序"),@tr("app" => "最近修改"),@tr("app" => "收藏优先"),@tr("app" => "手动排序")];
                 picked(i) => { root.preference("sort",i); }
             }
             OptionMenu {
                 x: parent.width - 344px; width: 111px;
                 icon: @image-url("../assets/icons/filter.svg");
                 current: root.filter-by; marked: root.filter-by > 0;
-                items: ["全部类型","快捷方式","文件夹","普通文件","映射项目"];
+                items: [@tr("app" => "全部类型"),@tr("app" => "快捷方式"),@tr("app" => "文件夹"),@tr("app" => "普通文件"),@tr("app" => "映射项目")];
                 picked(i) => {root.preference("filter",i);}
             }
         }
         if root.multi: Rectangle {
             
-            Caption { x: 16px; text: "已选择 " + root.selected + " 个图标"; font-weight: 600; color: Theme.accent; }
-            Action { x: 158px; width: 74px; label: "全选"; clicked => {root.command("all");} }
-            Action { x: parent.width - 365px; width: 116px; label: "切换收藏"; icon: @image-url("../assets/icons/star.svg"); enabled: root.selected > 0; clicked => {root.command("star");} }
-            Action { x: parent.width - 230px; width: 131px; label: "移动图标"; icon: @image-url("../assets/icons/organize.svg"); primary: true; enabled: root.selected > 0; clicked => {root.modal = 5;} }
-            Action { x: parent.width - 85px; width: 75px; label: "取消"; clicked => {root.command("cancel");} }
+            Caption { x: 16px; text: @tr("app" => "已选择 ") + root.selected + @tr("app" => " 个图标"); font-weight: 600; color: Theme.accent; }
+            Action { x: 158px; width: 74px; label: @tr("app" => "全选"); clicked => {root.command("all");} }
+            Action { x: parent.width - 365px; width: 116px; label: @tr("app" => "切换收藏"); icon: @image-url("../assets/icons/star.svg"); enabled: root.selected > 0; clicked => {root.command("star");} }
+            Action { x: parent.width - 230px; width: 131px; label: @tr("app" => "移动图标"); icon: @image-url("../assets/icons/organize.svg"); primary: true; enabled: root.selected > 0; clicked => {root.modal = 5;} }
+            Action { x: parent.width - 85px; width: 75px; label: @tr("app" => "取消"); clicked => {root.command("cancel");} }
         }
     }
     zone := Rectangle {
@@ -220,15 +224,15 @@ export component AppWindow inherits Window {
         if root.groups.length == 0: Rectangle {
             
             Image { y: parent.height/2 - 103px; width: 52px; height: 52px; source: @image-url("../assets/logo.svg"); }
-            Caption { y: parent.height/2 - 34px; text: "新建第一个收纳格子"; font-size: 20px; font-weight: 600; color: Theme.ink; }
-            Caption { y: parent.height/2 + 8px; text: "把图标拖进桌面上的格子，文件就会移入收纳文件夹。其他桌面图标保持原样。"; }
-            Action { y: parent.height/2 + 56px; width: 148px; height: 39px; primary: true; icon: @image-url("../assets/icons/plus.svg"); label: "新建收纳格子"; clicked => {root.command("new");} }
+            Caption { y: parent.height/2 - 34px; text: @tr("app" => "新建第一个收纳格子"); font-size: 20px; font-weight: 600; color: Theme.ink; }
+            Caption { y: parent.height/2 + 8px; text: @tr("app" => "把图标拖进桌面上的格子，文件就会移入收纳文件夹。其他桌面图标保持原样。"); }
+            Action { y: parent.height/2 + 56px; width: 148px; height: 39px; primary: true; icon: @image-url("../assets/icons/plus.svg"); label: @tr("app" => "新建收纳格子"); clicked => {root.command("new");} }
         }
         if root.groups.length > 0 && root.sections.length == 0: Rectangle {
             
             Glyph { y: parent.height/2 - 60px; size: 34px; source: @image-url("../assets/icons/search.svg"); colorize: #9eabc2; }
-            Caption { y: parent.height/2 - 5px; text: root.only-stars && root.search == "" ? "还没有收藏，右键图标可添加收藏" : "没有符合条件的图标"; font-size: 15px; }
-            Action { y: parent.height/2 + 40px; width: 118px; label: root.total == 0 ? "显示空格子" : "查看全部"; selected: true; clicked => {if root.total == 0 && !root.show-empty {root.command("empty");} root.command("back");} }
+            Caption { y: parent.height/2 - 5px; text: root.only-stars && root.search == "" ? @tr("app" => "还没有收藏，右键图标可添加收藏") : @tr("app" => "没有符合条件的图标"); font-size: 15px; }
+            Action { y: parent.height/2 + 40px; width: 118px; label: root.total == 0 ? @tr("app" => "显示空格子") : @tr("app" => "查看全部"); selected: true; clicked => {if root.total == 0 && !root.show-empty {root.command("empty");} root.command("back");} }
         }
     }
     footer := Rectangle {
@@ -238,7 +242,7 @@ export component AppWindow inherits Window {
             x: 9px; width: parent.width/2 - 123px; font-size: 12px;
             color: root.notice == "" ? Theme.text : Theme.accent;
             text: root.notice != "" ? root.notice : root.hovered != "" ? root.hovered :
-                root.matching + " 个图标  ·  " + root.sections.length + " 个分组";
+                root.matching + @tr("app" => " 个图标  ·  ") + root.sections.length + @tr("app" => " 个分组");
         }
         if root.pages > 1: Rectangle {
             width: 190px;
@@ -246,7 +250,7 @@ export component AppWindow inherits Window {
             Caption { text: (root.page + 1) + "   /   " + root.pages; font-weight: 600; }
             Action { x: parent.width - self.width; icon: @image-url("../assets/icons/right.svg"); enabled: root.page + 1 < root.pages; clicked => { root.page += 1; } }
         }
-        Caption { x: parent.width - 205px; text: "图标大小"; font-size: 12px; }
+        Caption { x: parent.width - 205px; text: @tr("app" => "图标大小"); font-size: 12px; }
         Action { x: parent.width - 144px; icon: @image-url("../assets/icons/minus.svg"); icon-size: 16px; enabled: root.scale > 0; clicked => {root.preference("scale",root.scale - 1);} }
         for i in 4: Rectangle {
             x: parent.width - 99px + i * 15px;
@@ -261,6 +265,7 @@ export component AppWindow inherits Window {
         Caption { width: parent.width - 20px; text: Drag.label; color: Theme.on-accent; horizontal-alignment: center; }
     }
     if root.modal == 6 && !root.detached: Settings {
+        version:root.version;update-status:root.update-status;update-ready:root.update-ready;
         usage: root.usage;
         custom-palette: root.custom-palette;
         tab <=> root.settings-page; options: root.options; scale: root.scale;

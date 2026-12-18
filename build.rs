@@ -1,5 +1,7 @@
 fn main() {
+    println!("cargo:rerun-if-changed=lang");
     let config = slint_build::CompilerConfiguration::new()
+        .with_bundled_translations("lang")
         .with_style("fluent-light".into())
         .embed_resources(slint_build::EmbedResourcesKind::EmbedFiles);
     slint_build::compile_with_config("ui/app.slint", config).unwrap();

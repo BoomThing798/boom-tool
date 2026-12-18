@@ -7,7 +7,7 @@ export struct Preferences {
     mode: int, bg-hex: string, ink-hex: string, accent-hex: string,
     login: bool, manage: bool, restore-on-exit: bool, interval: int,
     opacity: int, title-icon: bool, counts: bool, text-size: int,
-    extensions: bool, snap: bool, hover-expand: bool, monitor: bool, todo: bool, todo-default: int,
+    extensions: bool, snap: bool, hover-expand: bool, monitor: bool, todo: bool, todo-default: int, language: int, auto-update: bool,
 }
 
 component Choice inherits Rectangle {
@@ -92,6 +92,9 @@ export component Settings inherits Rectangle {
     in property <bool> auto-refresh;
     in property <bool> show-empty;
     in property <string> data-path;
+    in property <string> update-status;
+    in property <string> version;
+    in property <bool> update-ready;
     in-out property <int> tab;
     callback preference(string,int);
     callback command(string);
@@ -110,15 +113,15 @@ export component Settings inherits Rectangle {
         background: Theme.surface; border-radius: Theme.corner;
         drop-shadow-blur: 22px; drop-shadow-color: #14224328;
         TouchArea {}
-        if !root.standalone: Caption { x: 30px; y: 22px; height: 32px; text: "设置"; font-size: 21px; font-weight: 700; color: Theme.ink; }
+        if !root.standalone: Caption { x: 30px; y: 22px; height: 32px; text: @tr("settings" => "设置"); font-size: 21px; font-weight: 700; color: Theme.ink; }
         if !root.standalone: Action {
-            x: parent.width - 55px; y: 21px; icon: @image-url("../assets/icons/close.svg"); accessible-label: "关闭设置";
+            x: parent.width - 55px; y: 21px; icon: @image-url("../assets/icons/close.svg"); accessible-label: @tr("settings" => "关闭设置");
             clicked => {root.close();}
         }
-        for name[i] in ["常规","外观","自定义配色","文件与交互","组件","使用指南"]: Rectangle {
-            x: 25px + (i == 0 ? 0px : i == 1 ? 70px : i == 2 ? 140px : i == 3 ? 250px : i == 4 ? 352px : 447px);
-            y: 65px; width: i < 2 ? 53px : i < 4 ? 94px : 80px; height: 34px;
-            Caption { text: name; font-size: 14px; font-weight: root.tab == i ? 700 : 500;
+        for name[i] in [@tr("settings" => "常规"),@tr("settings" => "外观"),@tr("settings" => "自定义配色"),@tr("settings" => "文件与交互"),@tr("settings" => "组件"),@tr("settings" => "使用指南"),@tr("settings" => "语言与更新")]: Rectangle {
+            x: 12px + [0px,72px,135px,222px,302px,380px,447px][i];
+            y: 65px; width: [72px,63px,87px,80px,78px,67px,126px][i]; height: 34px;
+            Caption { text: name; font-size: 13px; font-weight: root.tab == i ? 700 : 500;
                 color: root.tab == i || nav.has-hover ? Theme.accent : Theme.muted; }
             if root.tab == i: Rectangle { width: 21px; height: 3px; y: parent.height - 3px; background: Theme.accent; border-radius: min(2px,Theme.small); }
             nav := TouchArea { mouse-cursor: pointer; clicked => { root.tab = i; } }
@@ -126,48 +129,48 @@ export component Settings inherits Rectangle {
         body := Rectangle {
             x: 32px; y: 116px; width: parent.width - 64px; height: 395px;
             if root.tab == 0: Rectangle {
-                Toggle { height: 56px; y: 0px; title: "登录时启动"; hint: "登录 Windows 后自动启动 Boom 桌面"; checked: root.options.login;
+                Toggle { height: 56px; y: 0px; title: @tr("settings" => "登录时启动"); hint: @tr("settings" => "登录 Windows 后自动启动 Boom 桌面"); checked: root.options.login;
                     toggled => {root.preference("login",self.checked ? 0 : 1);} }
-                Toggle { height: 56px; y: 56px; title: "启动时打开管理窗口"; hint: "关闭后直接显示已固定的桌面格子"; checked: root.options.manage;
+                Toggle { height: 56px; y: 56px; title: @tr("settings" => "启动时打开管理窗口"); hint: @tr("settings" => "关闭后直接显示已固定的桌面格子"); checked: root.options.manage;
                     toggled => {root.preference("manage",self.checked ? 0 : 1);} }
-                Toggle { height: 56px; y: 112px; title: "自动刷新"; hint: "定期检查收纳文件夹和映射目录的变化"; checked: root.auto-refresh;
+                Toggle { height: 56px; y: 112px; title: @tr("settings" => "自动刷新"); hint: @tr("settings" => "定期检查收纳文件夹和映射目录的变化"); checked: root.auto-refresh;
                     toggled => {root.command("refresh-pref");} }
-                Setting { height: 56px; y: 168px; title: "刷新间隔"; hint: "间隔越长，后台检查次数越少";
+                Setting { height: 56px; y: 168px; title: @tr("settings" => "刷新间隔"); hint: @tr("settings" => "间隔越长，后台检查次数越少");
                     Choice { x: parent.width - self.width; width: 241px; current: root.options.interval;
-                        items: ["3 秒","5 秒","15 秒","30 秒"]; select(v) => {root.preference("interval",v);} }
+                        items: [@tr("settings" => "3 秒"),@tr("settings" => "5 秒"),@tr("settings" => "15 秒"),@tr("settings" => "30 秒")]; select(v) => {root.preference("interval",v);} }
                 }
-                Toggle { height: 56px; y: 224px; title: "显示隐藏的空格子"; hint: "在管理窗口中保留未固定的空格子"; checked: root.show-empty;
+                Toggle { height: 56px; y: 224px; title: @tr("settings" => "显示隐藏的空格子"); hint: @tr("settings" => "在管理窗口中保留未固定的空格子"); checked: root.show-empty;
                     toggled => {root.command("empty");} }
-                Toggle { height: 56px; y: 280px; title: "退出时恢复桌面图标";
-                    hint: root.options.restore-on-exit ? "下次启动重新收纳原件。写回公共桌面可能需要授权。" : "退出后保留收纳，下次启动直接显示。";
+                Toggle { height: 56px; y: 280px; title: @tr("settings" => "退出时恢复桌面图标");
+                    hint: root.options.restore-on-exit ? @tr("settings" => "下次启动重新收纳原件。写回公共桌面可能需要授权。") : @tr("settings" => "退出后保留收纳，下次启动直接显示。");
                     checked: root.options.restore-on-exit;
                     toggled => {root.preference("restore-on-exit",self.checked ? 0 : 1);} }
-                Setting { height: 56px; y: 336px; title: "本地数据目录"; hint: root.data-path; hint-width: self.width - 95px;
-                    Action { x: parent.width - self.width; width: 86px; tint: Theme.accent; label: "打开"; icon: @image-url("../assets/icons/open.svg"); clicked => {root.command("data");} }
+                Setting { height: 56px; y: 336px; title: @tr("settings" => "本地数据目录"); hint: root.data-path; hint-width: self.width - 95px;
+                    Action { x: parent.width - self.width; width: 86px; tint: Theme.accent; label: @tr("settings" => "打开"); icon: @image-url("../assets/icons/open.svg"); clicked => {root.command("data");} }
                 }
             }
             if root.tab == 1: Rectangle {
-                Setting { y: 0px; title: "界面与格子圆角"; hint: "调到 0 即为直角";
-                    Choice { x: 168px; width: 116px; items: ["直角","圆角"]; current: Theme.radius == 0 ? 0 : 1;
+                Setting { y: 0px; title: @tr("settings" => "界面与格子圆角"); hint: @tr("settings" => "调到 0 即为直角");
+                    Choice { x: 168px; width: 116px; items: [@tr("settings" => "直角"),@tr("settings" => "圆角")]; current: Theme.radius == 0 ? 0 : 1;
                         select(v) => {root.preference("radius", v == 0 ? 0 : 12);} }
                     Adjust { x: parent.width - self.width; width: 223px; low: 0; high: 24; unit: " px"; value: Theme.radius;
                         picked(v) => {root.preference("radius",v);} }
                 }
-                Setting { y: 64px; title: "界面风格"; hint: "管理窗口和桌面格子同步切换";
-                    Choice { x: parent.width - self.width; width: 313px; items: ["跟随系统","浅色","深色","自定义"]; current: root.options.mode;
+                Setting { y: 64px; title: @tr("settings" => "界面风格"); hint: @tr("settings" => "管理窗口和桌面格子同步切换");
+                    Choice { x: parent.width - self.width; width: 313px; items: [@tr("settings" => "跟随系统"),@tr("settings" => "浅色"),@tr("settings" => "深色"),@tr("settings" => "自定义")]; current: root.options.mode;
                         select(v) => {root.preference("mode",v); if v == 3 {root.tab = 2;}} }
                 }
-                Setting { y: 128px; title: "格子不透明度"; hint: "影响所有桌面格子的背景和图标";
+                Setting { y: 128px; title: @tr("settings" => "格子不透明度"); hint: @tr("settings" => "影响所有桌面格子的背景和图标");
                     Adjust { x: parent.width - self.width; width: 234px; low: 60; high: 100; step: 5; unit: "%"; value: root.options.opacity;
                         picked(v) => {root.preference("opacity",v);} }
                 }
-                Setting { y: 192px; title: "图标文字大小"; hint: "单独调整图标下方和列表中的文字";
+                Setting { y: 192px; title: @tr("settings" => "图标文字大小"); hint: @tr("settings" => "单独调整图标下方和列表中的文字");
                     Adjust { x: parent.width - self.width; width: 234px; low: 11; high: 16; unit: " px"; value: root.options.text-size;
                         picked(v) => {root.preference("text-size",v);} }
                 }
-                Toggle { y: 256px; title: "标题图标"; hint: "在格子名称前显示彩色图标"; checked: root.options.title-icon;
+                Toggle { y: 256px; title: @tr("settings" => "标题图标"); hint: @tr("settings" => "在格子名称前显示彩色图标"); checked: root.options.title-icon;
                     toggled => {root.preference("title-icon",self.checked ? 0 : 1);} }
-                Toggle { y: 320px; title: "项目数量"; hint: "在标题旁显示格子里的项目数"; checked: root.options.counts;
+                Toggle { y: 320px; title: @tr("settings" => "项目数量"); hint: @tr("settings" => "在标题旁显示格子里的项目数"); checked: root.options.counts;
                     toggled => {root.preference("counts",self.checked ? 0 : 1);} }
             }
             if root.tab == 2: ColorEditor {
@@ -176,39 +179,54 @@ export component Settings inherits Rectangle {
                 error: root.color-error; change(key,col) => {root.change-color(key,col);}
             }
             if root.tab == 3: Rectangle {
-                Setting { y: 0px; title: "图标大小"; hint: "调整图标视图的显示尺寸";
-                    Choice { x: parent.width - self.width; width: 220px; current: root.scale; items: ["小","中","大","特大"]; select(v) => {root.preference("scale",v);} }
+                Setting { y: 0px; title: @tr("settings" => "图标大小"); hint: @tr("settings" => "调整图标视图的显示尺寸");
+                    Choice { x: parent.width - self.width; width: 220px; current: root.scale; items: [@tr("settings" => "小"),@tr("settings" => "中"),@tr("settings" => "大"),@tr("settings" => "特大")]; select(v) => {root.preference("scale",v);} }
                 }
-                Toggle { y: 64px; title: "显示文件扩展名"; hint: "快捷方式始终显示简短名称"; checked: root.options.extensions;
+                Toggle { y: 64px; title: @tr("settings" => "显示文件扩展名"); hint: @tr("settings" => "快捷方式始终显示简短名称"); checked: root.options.extensions;
                     toggled => {root.preference("extensions",self.checked ? 0 : 1);} }
-                Setting { y: 128px; title: "图标操作"; hint: "单击选中，双击打开，右键显示 Windows 系统菜单"; }
-                Toggle { y: 192px; title: "拖动时自动吸附"; hint: "靠近屏幕边缘或相邻格子时自动对齐"; checked: root.options.snap;
+                Setting { y: 128px; title: @tr("settings" => "图标操作"); hint: @tr("settings" => "单击选中，双击打开，右键显示 Windows 系统菜单"); }
+                Toggle { y: 192px; title: @tr("settings" => "拖动时自动吸附"); hint: @tr("settings" => "靠近屏幕边缘或相邻格子时自动对齐"); checked: root.options.snap;
                     toggled => {root.preference("snap",self.checked ? 0 : 1);} }
-                Toggle { y: 256px; title: "悬停展开"; hint: "鼠标停留在已收起的格子上时自动展开"; checked: root.options.hover-expand;
+                Toggle { y: 256px; title: @tr("settings" => "悬停展开"); hint: @tr("settings" => "鼠标停留在已收起的格子上时自动展开"); checked: root.options.hover-expand;
                     toggled => {root.preference("hover-expand",self.checked ? 0 : 1);} }
             }
             if root.tab == 4: Rectangle {
-                Toggle { y: 0; title: "在桌面显示 CPU 和内存监控"; hint: "关闭后保留组件位置，不影响桌面格子"; checked: root.options.monitor;
+                Toggle { y: 0; title: @tr("settings" => "在桌面显示 CPU 和内存监控"); hint: @tr("settings" => "关闭后保留组件位置，不影响桌面格子"); checked: root.options.monitor;
                     toggled => { root.preference("monitor",self.checked ? 0 : 1); } }
                 Rectangle {
                     y: 67px; height: 150px; background: Theme.canvas; border-radius: Theme.corner;
                     MonitorCard { width: 300px; height: 138px; usage: root.usage; }
                 }
-                Toggle { y: 225px; title: "在桌面显示待办事件"; hint: "仅启用时弹出提醒，关闭后保留所有事件"; checked: root.options.todo;
+                Toggle { y: 225px; title: @tr("settings" => "在桌面显示待办事件"); hint: @tr("settings" => "仅启用时弹出提醒，关闭后保留所有事件"); checked: root.options.todo;
                     toggled => { root.preference("todo",self.checked ? 0 : 1); } }
-                Caption { y: 295px; height: 24px; text: "新事件默认提醒"; font-weight: 600; color: Theme.ink; }
+                Caption { y: 295px; height: 24px; text: @tr("settings" => "新事件默认提醒"); font-weight: 600; color: Theme.ink; }
                 Choice { x: 0; y: 325px; width: parent.width; current: root.options.todo-default;
-                    items: ["不提醒","准时","提前 5 分","提前 10 分","提前 30 分","提前 1 小时"];
+                    items: [@tr("settings" => "不提醒"),@tr("settings" => "准时"),@tr("settings" => "提前 5 分"),@tr("settings" => "提前 10 分"),@tr("settings" => "提前 30 分"),@tr("settings" => "提前 1 小时")];
                     select(v) => {root.preference("todo-default",v);} }
-                Caption { y: 364px; height: 23px; text: "可在每条事件中单独调整。未设置时间的事件不提醒。"; color: Theme.muted; font-size: 12px; }
+                Caption { y: 364px; height: 23px; text: @tr("settings" => "可在每条事件中单独调整。未设置时间的事件不提醒。"); color: Theme.muted; font-size: 12px; }
+            }
+            if root.tab == 6: Rectangle {
+                Setting { y: 0px; title:@tr("settings" => "界面语言");hint:@tr("settings" => "切换后立即应用");
+                    Choice {x:parent.width - 211px;width:211px;current:root.options.language;
+                        items:["简体中文","English"];select(v)=>{root.preference("language",v);}}
+                }
+                Toggle {y:80px;title:@tr("settings" => "自动检查并下载更新");hint:@tr("settings" => "启动时和每 6 小时检查，下载校验完成后再询问是否安装。");
+                    checked:root.options.auto-update;toggled=>{root.preference("auto-update",self.checked ? 0 : 1);}}
+                Rectangle {y:166px;height:138px;background:Theme.paper;border-radius:Theme.corner;
+                    Caption {x:17px;y:13px;height:26px;text:@tr("settings" => "Boom 桌面")+"  v"+root.version;font-size:16px;font-weight:600;color:Theme.ink;}
+                    Caption {x:17px;y:45px;height:32px;width:parent.width - 34px;text:root.update-status=="" ? @tr("settings" => "从 GitHub 获取正式版本") : root.update-status;}
+                    Action {x:17px;y:88px;width:144px;primary:true;label:root.update-ready ? @tr("settings" => "安装并重启") : @tr("settings" => "检查更新");clicked=>{root.command(root.update-ready ? "install-update" : "check-update");}}
+                    Action {x:177px;y:88px;width:144px;label:@tr("settings" => "查看发布记录");clicked=>{root.command("release-notes");}}
+                }
+                Caption {x:0;y:322px;width:parent.width;height:40px;wrap:word-wrap;color:Theme.muted;text:@tr("settings" => "更新会保留分组、待办和现有文件。确认安装后应用将自动重启。");}
             }
             if root.tab == 5: Rectangle {
-                Setting { y: 0px; title: "收纳桌面图标"; hint: "新建格子后，把快捷方式、文件或文件夹拖到桌面的格子里。"; }
-                Setting { y: 67px; title: "保留原文件夹"; hint: "选择映射文件夹，在桌面查看内容，文件路径保持不变。"; }
-                Setting { y: 134px; title: "调整格子"; hint: "拖标题移动，拖右下角缩放。双击名称可编辑，双击标题空白处可收起。"; }
-                Setting { y: 201px; title: "退出与还原"; hint: "默认退出后保留收纳。托盘菜单中的“还原全部图标”可将原件移回原位置。"; }
-                Setting { y: 268px; title: "键盘操作"; hint: "管理窗口中按 Ctrl + F 搜索，F5 刷新，Esc 返回。"; }
-                Action { x: 0px; y: 350px; width: 121px; primary: true; icon: @image-url("../assets/icons/plus.svg"); label: "新建格子";
+                Setting { y: 0px; title: @tr("settings" => "收纳桌面图标"); hint: @tr("settings" => "新建格子后，把快捷方式、文件或文件夹拖到桌面的格子里。"); }
+                Setting { y: 67px; title: @tr("settings" => "保留原文件夹"); hint: @tr("settings" => "选择映射文件夹，在桌面查看内容，文件路径保持不变。"); }
+                Setting { y: 134px; title: @tr("settings" => "调整格子"); hint: @tr("settings" => "拖标题移动，拖右下角缩放。双击名称可编辑，双击标题空白处可收起。"); }
+                Setting { y: 201px; title: @tr("settings" => "退出与还原"); hint: @tr("settings" => "默认退出后保留收纳。托盘菜单中的“还原全部图标”可将原件移回原位置。"); }
+                Setting { y: 268px; title: @tr("settings" => "键盘操作"); hint: @tr("settings" => "管理窗口中按 Ctrl + F 搜索，F5 刷新，Esc 返回。"); }
+                Action { x: 0px; y: 350px; width: 121px; primary: true; icon: @image-url("../assets/icons/plus.svg"); label: @tr("settings" => "新建格子");
                     clicked => {root.close(); root.command("new");} }
             }
         }
