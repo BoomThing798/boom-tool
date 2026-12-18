@@ -1,0 +1,68 @@
+import { Action, Caption, Theme, Scheme } from "controls.slint";
+import { NameField } from "dialogs.slint";
+
+export component WelcomeWindow inherits Window {
+    title: "Boom 桌面";
+    icon: @image-url("../assets/logo.svg");
+    width: 452px;
+    height: 336px;
+    background: Theme.surface;
+    in-out property <Scheme> palette <=> Theme.palette;
+    in-out property <int> radius <=> Theme.radius;
+    default-font-family: "Microsoft YaHei UI";
+    default-font-size: 13px;
+    in-out property <string> name;
+    in property <string> error;
+    callback create(string);
+    callback map();
+    callback dismiss();
+
+    Rectangle {
+        x: 28px; y: 24px; width: parent.width - 56px; height: parent.height - 48px;
+        Image {
+            x: 0; y: 5px; width: 42px; height: 42px;
+            source: @image-url("../assets/logo.svg");
+        }
+        Caption {
+            x: 56px; y: 0; height: 30px;
+            text: "创建第一个桌面格子"; font-size: 19px; font-weight: 600; color: Theme.ink;
+        }
+        Caption {
+            x: 56px; y: 31px; height: 21px; width: parent.width - self.x;
+            text: "只收纳你拖入的图标，其他桌面图标留在原位。";
+        }
+
+        Caption { x: 0; y: 78px; height: 22px; text: "格子名称"; font-weight: 600; color: Theme.ink; }
+        Caption {
+            y: 78px; height: 22px; width: parent.width; horizontal-alignment: right;
+            text: "最多 18 个字符"; font-size: 12px; color: Theme.muted;
+        }
+        NameField {
+            x: 0; y: 108px; width: parent.width; value <=> root.name;
+            submitted => { root.create(root.name); }
+            canceled => { root.dismiss(); }
+        }
+        Text {
+            x: 0; y: 158px; width: parent.width; height: 34px;
+            wrap: char-wrap; overflow: elide; vertical-alignment: top;
+            font-size: 12px; color: root.error == "" ? Theme.text : #bc344a;
+            text: root.error == "" ? "拖入的文件会移到收纳文件夹。右键图标可移回原位置。" : root.error;
+        }
+        Action {
+            x: 0; y: 196px; width: parent.width; height: 42px;
+            primary: true; enabled: root.name != "";
+            icon: @image-url("../assets/icons/plus.svg"); label: "创建桌面格子";
+            clicked => { root.create(root.name); }
+        }
+
+        Caption {
+            x: 0; y: parent.height - self.height; height: 34px;
+            text: "想查看已有文件夹并保留原路径？"; color: Theme.text;
+        }
+        Action {
+            x: parent.width - self.width; y: parent.height - self.height; width: 102px;
+            icon: @image-url("../assets/icons/folder.svg"); label: "映射文件夹"; tint: Theme.accent;
+            clicked => { root.map(); }
+        }
+    }
+}

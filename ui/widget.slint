@@ -1,0 +1,451 @@
+import { TodoItem, TodoCard } from "todo.slint";
+import { GroupIcon } from "group-icon.slint";
+import { IconScroll } from "controls.slint";
+import { IconData, Partition } from "board.slint";
+import { Glyph, Theme, Scheme } from "controls.slint";
+import { MonitorCard, Usage } from "monitor.slint";
+
+component Control inherits Rectangle {
+    in property <image> icon;
+    in property <color> ink;
+    in property <string> hint;
+    callback run;
+    width: 27px; height: 27px;
+    background: hit.has-hover ? ink.with-alpha(0.15) : transparent;
+    border-radius: Theme.small;
+    accessible-role: button;
+    accessible-label: hint;
+    Glyph { size: 16px; source: root.icon; colorize: root.ink; }
+    hit := TouchArea { mouse-cursor: pointer; clicked => {root.run();} }
+}
+
+// 0 是标题拖动，1 是边缘缩放，2 是图标跨格拖动，3 是标签拖动。
+component Handle inherits TouchArea {
+    in property <int> mode;
+    in property <int> index: -1;
+    callback gesture(int,int,int);
+    callback menu;
+    out property <bool> dragged;
+    private property <bool> held;
+    pointer-event(e) => {
+        if e.kind == PointerEventKind.down {
+            root.dragged = false;
+            root.held = e.button == PointerEventButton.left;
+            if root.held { root.gesture(root.mode,0,root.index); }
+        }
+        if e.kind == PointerEventKind.up && e.button == PointerEventButton.right {root.menu();}
+        if e.kind == PointerEventKind.up && root.held {
+            root.held = false;
+            root.gesture(root.mode,root.dragged ? 2 : 3,root.index);
+        }
+        if e.kind == PointerEventKind.cancel && root.held {
+            root.held = false;
+            root.gesture(root.mode,3,root.index);
+        }
+    }
+    moved => {
+        if root.held && (root.dragged || abs(self.mouse-x - self.pressed-x) + abs(self.mouse-y - self.pressed-y) >= 4px) {
+            root.dragged = true;
+            root.gesture(root.mode,1,root.index);
+        }
+    }
+}
+
+component EntryCell inherits Rectangle {
+    in property <IconData> data;
+    in property <int> ordinal;
+    in property <color> ink;
+    in property <bool> list;
+    in property <int> index;
+    in property <length> icon-size;
+    in property <int> text-size;
+    callback action(string,int);
+    callback gesture(int,int,int);
+    border-radius: Theme.small;
+    background: root.data.picked ? Theme.accent.with-alpha(0.24) : hit.has-hover ? ink.with-alpha(0.13) : list ? ink.with-alpha(0.045) : transparent;
+    in property <bool> concealed;
+    opacity: concealed ? 0 : hit.pressed ? 0.65 : 1;
+    pic := Rectangle {
+        x: root.list ? 9px : (parent.width - self.width)/2;
+        y: root.list ? (parent.height - self.height)/2 : 6px;
+        width: root.list ? 19px : root.icon-size; height: self.width;
+        if root.data.icon.width > 0: Image { width: 100%; height: 100%; image-fit: contain; source: root.data.icon; }
+        if root.data.icon.width == 0: Glyph {
+            source: root.data.folder ? @image-url("../assets/icons/folder.svg") : @image-url("../assets/icons/file.svg");
+            colorize: root.data.folder ? #ffd080 : root.ink.with-alpha(0.65); size: parent.width * 0.79;
+        }
+    }
+    Text {
+        x: root.list ? 35px : 3px; y: root.list ? 0px : root.icon-size + 10px;
+        width: root.list ? parent.width - 78px : parent.width - 6px;
+        height: root.list ? parent.height : root.text-size * 2.8px;
+        horizontal-alignment: root.list ? left : center;
+        vertical-alignment: root.list ? center : top;
+        font-size: root.text-size * 1px;
+        color: root.ink;
+        text: root.list ? root.data.filename : root.data.title; overflow: elide;
+        wrap: root.list ? no-wrap : word-wrap;
+    }
+    if root.list && !root.data.starred: Text {
+        x: parent.width - 42px; width: 34px; horizontal-alignment: right;
+        color: root.ink.with-alpha(0.55); font-size: 11px; text: "#" + root.ordinal;
+    }
+    if root.data.starred: Glyph { x: parent.width - 17px; y: root.list ? (parent.height - 12px)/2 : 3px; size: 12px; source: @image-url("../assets/icons/filled.svg"); colorize: #ffca60; }
+    hit := Handle {
+        mouse-cursor: pointer; mode: 2; index: root.index;
+        gesture(kind,phase,id) => { root.gesture(kind,phase,id); }
+        clicked => { if !self.dragged {root.action("pick",root.index);} }
+        double-clicked => { if !self.dragged {root.action("open",root.index);} }
+        menu => {root.action("item",root.index);}
+    }
+}
+
+export struct TabSpan { left: length, size: length }
+
+export component BoxWindow inherits Window {
+    title: "Boom 桌面 · " + group.title;
+    icon: @image-url("../assets/logo.svg");
+    no-frame: true;
+    background: transparent;
+    preferred-width: 374px;
+    preferred-height: 236px;
+    min-width: 168px;
+    min-height: 40px;
+    default-font-family: "Microsoft YaHei UI";
+    in property <Partition> group;
+    in property <[Partition]> tabs;
+    in property <int> active-tab;
+    in property <int> sorting: -1;
+    in property <int> sort-page: -1;
+    in property <length> sort-line: -1px;
+    in property <length> sort-x;
+    out property <length> strip-end: 7px + head.available - (head.more ? 26px : 0px);
+    public function reset-scroll() { scroll-y = 0px; }
+    private property <bool> tabbed: tabs.length > 1;
+    in property <Usage> usage;
+    in property <[IconData]> icons;
+    in property <bool> folded;
+    in property <bool> locked;
+    in property <bool> restore-on-exit;
+    in property <bool> hover-expand;
+    Timer {
+        running: root.hover-expand && root.folded && drag-handle.has-hover && !drag-handle.pressed;
+        interval: 450ms;
+        triggered => {root.action("expand-hover",-1);}
+    }
+    in-out property <Scheme> palette <=> Theme.palette;
+    in-out property <int> radius <=> Theme.radius;
+    in property <bool> title-icon;
+    in property <bool> counts;
+    in property <int> text-size;
+    in property <bool> list;
+    in property <bool> mapped;
+    in property <bool> highlight;
+    in property <bool> collecting;
+    in property <int> scale;
+    in property <string> toast;
+    private property <color> ink: Theme.ink;
+    private property <length> icon-size: 30px + scale * 6px;
+    in property <bool> native-preview;
+    in property <int> drag-index: -1;
+    in property <length> drag-x;
+    in property <length> drag-y;
+    private property <length> scroll-y;
+    // 保留源单元格和鼠标捕获，预览只切换另一层内容。
+    in-out property <int> preview-tab: -1;
+    in-out property <bool> preview-list;
+    private property <bool> previewing: preview-tab >= 0 && preview-tab < tabs.length;
+    private property <Partition> shown: previewing ? tabs[preview-tab] : group;
+    private property <bool> shown-list: previewing ? preview-list : list;
+    // 统一以选中字体测量，切换时相邻标签不会跳动。
+    in property <string> sample;
+    probe := Text { opacity: 0; text: root.sample; font-size: 13px; font-weight: 600; wrap: no-wrap; }
+    out property <length> measured: ceil(probe.preferred-width / 1px) * 1px + (root.title-icon ? 37px : 20px);
+    in property <[length]> tab-widths;
+    in property <length> strip-width;
+    pure callback arrange([length],length,int) -> [TabSpan];
+    out property <[TabSpan]> spans: root.arrange(tab-widths,strip-end - 7px,sort-page >= 0 ? sort-page : active-tab);
+    in-out property <int> editing-id: -1;
+    in-out property <string> draft;
+    private property <length> edit-left;
+    private property <length> edit-width;
+    function rename(id:int,name:string,left:length,span:length){
+        root.edit-left = left;
+        root.edit-width = span;
+        root.draft = name;
+        root.editing-id = id;
+        root.action("focus-name",id);
+    }
+    changed group => {if root.editing-id >= 0 && root.editing-id != root.group.id {root.editing-id = -1;}}
+    private property <length> origin-scroll;
+    public function preview(idx:int,rows:bool) {
+        if !previewing {origin-scroll = scroll-y;}
+        preview-tab = idx;
+        preview-list = rows;
+        scroll-y = idx < 0 ? origin-scroll : 0px;
+    }
+    private property <length> grid-width: max(1px,self.width - 12px);
+    private property <length> grid-height: max(1px,self.height - 53px);
+    private property <int> cols: shown-list ? 1 : max(1,floor((grid-width - 5px)/(icon-size + 36px)));
+    private property <length> natural: shown-list ? max(32px,text-size * 1px + 17px) : icon-size + 14px + text-size * 2.8px;
+    // 网格行高只由内容决定。剩余空间显示下一行，拖放和滚动共用这一行距。
+    private property <length> step: shown-list ? max(natural,grid-height / max(1,floor(grid-height / natural))) : natural;
+    private property <length> full: max(grid-height,ceil(shown.entries.length/cols)*step);
+    private property <length> cell: (grid-width - (full > grid-height ? 16px : 5px)) / cols;
+    private property <float> row-pos: max(0,(drag-y - 43px - scroll-y)/step);
+    out property <int> drop-slot: drag-y < 43px ? 0 : min(shown.entries.length,
+        shown-list ? round(row-pos) : floor(row-pos)*cols + clamp(round((drag-x - 8px)/cell),0,cols));
+    Timer {
+        running: root.drag-index >= 0 && (root.drag-y < 63px || root.drag-y > root.height - 30px);
+        interval: 32ms;
+        triggered => {
+            root.scroll-y = clamp(root.scroll-y + (root.drag-y < 63px ? 13px : -13px),root.grid-height - root.full,0px);
+        }
+    }
+    in property <float> merge-progress;
+    in property <string> merge-name;
+    in property <bool> merge-target;
+    callback action(string,int);
+    callback gesture(int,int,int);
+    in property <[TodoItem]> todos;
+    in property <int> todo-default;
+    in-out property <int> todo-filter;
+    in-out property <string> todo-query;
+    in-out property <int> todo-revision;
+    callback todo-command(string,TodoItem) -> string;
+    callback todo-time(int) -> string;
+    if root.group.id == -2: TodoCard {
+        rows: root.todos; preset: root.todo-default;
+        filter <=> root.todo-filter; query <=> root.todo-query;
+        request(cmd,t) => {return root.todo-command(cmd,t);}
+        time-after(m) => {return root.todo-time(m);}
+        focus-window => {root.action("focus-name",-1);}
+        Handle { x: 0; y: 0; width: parent.width - 103px; height: 44px; mode: 0; mouse-cursor: move; gesture(k,p,i) => { root.gesture(k,p,i); } }
+        Control { x: parent.width - 39px; y: 9px; ink: Theme.muted; hint: "隐藏待办事件";
+            icon: @image-url("../assets/icons/close.svg"); run => { root.action("hide",-1); } }
+    }
+    if root.group.id == -1: MonitorCard {
+        usage: root.usage;
+        Handle { mode: 0; mouse-cursor: move; gesture(k,p,i) => {root.gesture(k,p,i);} }
+        Control { x: parent.width - 37px; y: 8px; ink: Theme.muted; hint: "隐藏系统监控";
+            icon: @image-url("../assets/icons/close.svg"); run => {root.action("hide",-1);} }
+    }
+    Rectangle {
+        visible: root.group.id > 0;
+        background: root.highlight ? Theme.tint : Theme.surface;
+        border-radius: min(Theme.corner, self.height / 2);
+        clip: true;
+        head := Rectangle {
+            // 保留标题的指针捕获，预览期间仅隐藏原来的文字和按钮。
+            opacity: root.merge-progress > 0 ? 0 : 1;
+            y: 0; height: root.folded ? parent.height : 43px;
+            private property <length> available: plus.x - 10px;
+            private property <bool> more: root.strip-width > available;
+            if root.title-icon && !root.tabbed: GroupIcon { x: 16px; size: 16px; badge: root.group.badge; ink: root.group.tone; }
+            label := Text {
+                visible: !root.tabbed; x: root.title-icon ? 40px : 16px; width: max(18px,min(self.preferred-width,plus.x - self.x - (root.counts && root.width > 210px ? 42px : 5px)));
+                font-size: 14px; font-weight: 600; color: root.ink; overflow: elide;
+                text: root.group.title;
+            }
+            if root.counts && !root.tabbed && root.width > 210px: Text {
+                x: label.x + label.width + 8px; font-size: 12px; color: root.ink.with-alpha(0.74);
+                text: "" + root.group.entries.length;
+            }
+            drag-handle := Handle {
+                x: 0; width: plus.x - 2px; mode: 0; mouse-cursor: root.folded ? pointer : move;
+                gesture(k,p,i) => { root.gesture(k,p,i); }
+                clicked => { if root.folded && !self.dragged {root.action("fold",-1);} }
+                double-clicked => { if !root.folded && !self.dragged {if !root.tabbed && self.mouse-x >= label.x && self.mouse-x < label.x + label.width {root.rename(root.group.id,root.group.title,label.x - 6px,label.width + 15px);} else {root.action("fold",-1);}} }
+                menu => { root.action("menu",-1); }
+            }
+            for tab[i] in root.tabs: Rectangle {
+                visible: root.tabbed && self.width > 0px;
+                x: root.spans[i].left; width: root.spans[i].size;
+                height: 30px; border-radius: min(7px,Theme.corner);
+                private property <bool> selected: tab.id == root.shown.id;
+                opacity: root.sorting == i ? 0.38 : 1;
+                background: selected ? root.ink.with-alpha(0.105) : tab-hit.has-hover ? root.ink.with-alpha(0.06) : transparent;
+                if root.title-icon: GroupIcon { x: 8px; size: 14px; badge: tab.badge; ink: tab.tone; }
+                Text {
+                    x: root.title-icon ? 26px : 10px; width: max(0px,parent.width - self.x - 9px);
+                    text: tab.title; font-size: 13px; font-weight: parent.selected ? 600 : 400;
+                    color: parent.selected ? root.ink : root.ink.with-alpha(0.72); overflow: elide;
+                }
+                if self.selected: Rectangle { y: parent.height - 2px; width: parent.width * 0.52; height: 2px; border-radius: 1px; background: tab.tone; }
+                tab-hit := Handle {
+                    mode: 3; index: tab.id; mouse-cursor: pointer;
+                    gesture(k,p,n) => {root.gesture(k,p,n);}
+                    clicked => {if !self.dragged {root.action(root.folded && tab.id == root.group.id ? "fold" : "tab",tab.id);}}
+                    double-clicked => {if !self.dragged {root.rename(tab.id,tab.title,parent.x,parent.width);}}
+                    menu => {if tab.id == root.group.id {root.action("menu",-1);}}
+                }
+            }
+            if root.editing-id >= 0: Rectangle {
+                width: min(head.available,max(110px,root.edit-width));
+                x: min(root.edit-left,plus.x - self.width - 3px);
+                height: 30px; border-radius: 6px; background: Theme.paper; clip: true;
+                border-width: 1px; border-color: Theme.accent;
+                init => {name-input.focus(); name-input.select-all();}
+                name-input := TextInput {
+                    x: 7px; width: parent.width - 14px; text <=> root.draft;
+                    color: root.ink; font-size: 13px; single-line: true; vertical-alignment: center;
+                    selection-background-color: Theme.accent; selection-foreground-color: Theme.on-accent;
+                    accessible-label: "修改标签名称";
+                    accepted => {root.action("rename",root.editing-id);}
+                    key-pressed(e) => {
+                        if e.text == Key.Escape {root.editing-id = -1;return accept;}
+                        return reject;
+                    }
+                    changed has-focus => { if !self.has-focus {root.editing-id = -1;} }
+                }
+            }
+            if root.tabbed && head.more && root.editing-id < 0: Control {
+                x: plus.x - 27px; ink: root.ink; hint: "下一个标签";
+                icon: @image-url("../assets/icons/right.svg");
+                run => {root.action("tab",root.tabs[mod(root.active-tab + 1,root.tabs.length)].id);}
+            }
+            plus := Control {
+                visible: root.width >= 205px;
+                x: menu.x - (root.width >= 205px ? 29px : 0px); ink: root.ink; hint: "添加标签页";
+                icon: @image-url("../assets/icons/plus.svg");
+                run => {root.action("add-tab",-1);}
+            }
+            menu := Control {
+                x: parent.width - 65px; ink: root.ink; hint: "格子菜单";
+                icon: @image-url("../assets/icons/menu.svg");
+                run => { root.action("menu",-1); }
+            }
+            Control {
+                x: parent.width - 36px; ink: root.ink; hint: root.folded ? "展开" : "收起";
+                icon: root.folded ? @image-url("../assets/icons/down.svg") : @image-url("../assets/icons/up.svg");
+                run => { root.action("fold",-1); }
+            }
+        }
+        if !root.folded: IconScroll {
+            x: 8px; y: 43px; width: root.grid-width; height: root.grid-height;
+            viewport-y <=> root.scroll-y;
+            viewport-height: root.full;
+            viewport-width: self.width;
+            canvas := Rectangle {
+                x: 0; y: 0; width: parent.viewport-width; height: parent.viewport-height;
+                private property <int> columns: root.cols;
+                private property <length> pitch: root.cell;
+                private property <length> stride: root.step;
+                TouchArea {
+                    clicked => {root.action("pick",-1);}
+                    pointer-event(e) => {if e.kind == PointerEventKind.down && e.button == PointerEventButton.right {root.action("menu",-1);}}
+                }
+                for id[i] in root.group.entries: EntryCell {
+                    concealed: root.previewing;
+                    x: mod(i,canvas.columns)*canvas.pitch + 1px; y: floor(i/canvas.columns)*canvas.stride;
+                    width: canvas.pitch - 2px; height: canvas.stride - 2px;
+                    ordinal: i + 1; data: root.icons[id]; index: id; list: root.list; ink: root.ink;
+                    icon-size: root.icon-size; text-size: root.text-size;
+                    action(op,idx) => {root.action(op,idx);}
+                    gesture(k,p,idx) => {root.gesture(k,p,idx);}
+                }
+                if root.previewing: Rectangle {
+                    for id[i] in root.shown.entries: EntryCell {
+                        x: mod(i,canvas.columns)*canvas.pitch + 1px; y: floor(i/canvas.columns)*canvas.stride;
+                        width: canvas.pitch - 2px; height: canvas.stride - 2px;
+                        ordinal: i + 1; data: root.icons[id]; index: id; list: root.shown-list; ink: root.ink;
+                        icon-size: root.icon-size; text-size: root.text-size;
+                    }
+                }
+                if root.drag-index >= 0 && !root.shown.mapped: Rectangle {
+                    private property <bool> end-row: !root.shown-list && root.drop-slot > 0 && mod(root.drop-slot,root.cols) == 0 &&
+                        (root.drop-slot == root.shown.entries.length || root.drop-slot > floor(root.row-pos)*root.cols);
+                    x: root.shown-list ? 3px : (self.end-row ? root.cols : mod(root.drop-slot,root.cols))*root.cell;
+                    y: root.shown-list ? min(root.full - 3px,root.drop-slot*root.step) :
+                        (floor(root.drop-slot/root.cols) - (self.end-row ? 1 : 0))*root.step + 5px;
+                    width: root.shown-list ? root.cell - 6px : 3px;
+                    height: root.shown-list ? 3px : root.step - 12px;
+                    background: Theme.accent; border-radius: 1.5px;
+                }
+            }
+        }
+        if !root.folded && root.shown.entries.length == 0: Rectangle {
+            y: 50px; height: max(1px, parent.height - 60px); width: parent.width - 27px;
+            Text {
+                y: parent.height / 2 - 23px;
+                text: root.shown.mapped ? "文件夹为空或暂时不可用" : root.previewing || root.highlight ? "松开即可收纳" : root.collecting ? "正在收纳…" : "从桌面拖入图标";
+                font-size: 14px; font-weight: 600; color: Theme.text;
+            }
+            Text {
+                y: parent.height / 2 + 5px;
+                text: root.shown.mapped ? "映射文件夹 · 只读" : root.restore-on-exit ? "退出时恢复桌面图标" : "退出后保留收纳";
+                font-size: 12px; color: Theme.muted;
+            }
+        }
+        // 左、右、上、下分别为 1、2、4、8。角落同时调整两个方向。
+        if !root.locked: Rectangle {
+            if !root.folded: Glyph {
+                x: parent.width - 19px; y: parent.height - 19px;
+                size: 14px; source: @image-url("../assets/icons/grip.svg"); colorize: root.ink.with-alpha(0.36);
+            }
+            for edge in [1,2,4,8,5,6,9,10]: Handle {
+                private property <bool> side: edge == 1 || edge == 2;
+                private property <bool> corner: edge == 5 || edge == 6 || edge == 9 || edge == 10;
+                private property <length> reach: edge == 10 ? 24px : 16px;
+                enabled: !root.folded || side;
+                mode: 1; index: edge;
+                width: corner ? reach : side ? 6px : parent.width;
+                height: corner ? reach : side ? parent.height : 6px;
+                x: edge == 2 || edge == 6 || edge == 10 ? parent.width - self.width : 0px;
+                y: edge == 8 || edge == 9 || edge == 10 ? parent.height - self.height : 0px;
+                mouse-cursor: side ? ew-resize : !corner ? ns-resize : edge == 5 || edge == 10 ? nwse-resize : nesw-resize;
+                gesture(k,p,i) => {root.gesture(k,p,i);}
+            }
+        }
+        if !root.folded && ((root.highlight || root.collecting) ? root.shown.entries.length > 0 : root.toast != ""): Rectangle {
+            y: parent.height - 45px; height: 31px; width: min(235px,parent.width - 27px);
+            border-radius: Theme.small; background: Theme.ink;
+            Text { width: parent.width - 12px; text: root.previewing || root.highlight ? "松开即可收纳" : root.collecting ? "正在收纳…" : root.toast; color: Theme.surface; horizontal-alignment: center; font-size: 12px; overflow: elide; }
+        }
+        if !root.native-preview && root.drag-index >= 0 && root.drag-index < root.icons.length: Image {
+            x: root.drag-x + 7px; y: root.drag-y + 7px; width: 31px; height: 31px;
+            source: root.icons[root.drag-index].icon; image-fit: contain; opacity: 0.8;
+        }
+        if root.sorting >= 0 && root.sorting < root.tabs.length: Rectangle {
+            if root.sort-line >= 0px: Rectangle {
+                x: root.sort-line - 1.5px; y: 6px; width: 3px; height: 31px;
+                background: Theme.accent; border-radius: 1.5px;
+            }
+            Rectangle {
+                private property <Partition> moving: root.tabs[root.sorting];
+                width: min(root.width - 12px,root.tab-widths[root.sorting] + 6px);
+                height: 29px; y: root.folded ? 8px : 40px;
+                x: clamp(root.sort-x - self.width/2,4px,root.width - self.width - 4px);
+                border-radius: 7px; background: Theme.paper;
+                border-width: 1px; border-color: Theme.accent;
+                if root.title-icon: GroupIcon { x: 9px; size: 14px; badge: parent.moving.badge; ink: parent.moving.tone; }
+                Text { x: root.title-icon ? 28px : 10px; width: parent.width - self.x - 7px; text: parent.moving.title;
+                    font-size: 13px; font-weight: 600; color: Theme.ink; overflow: elide; }
+            }
+        }
+        Rectangle {
+            visible: root.merge-target || root.merge-progress > 0;
+            border-radius: parent.border-radius;
+            border-width: 2px; border-color: Theme.accent;
+            background: Theme.accent.with-alpha(root.merge-target ? 0.19 : 0.07);
+            if root.merge-progress > 0: Rectangle {
+                y: root.folded ? (parent.height - self.height)/2 : 6px;
+                width: min(parent.width - 18px,merge-label.preferred-width + 56px); height: 33px;
+                border-radius: 9px; background: Theme.ink; clip: true;
+                for n in 2: Rectangle {
+                    width: 12px; height: 12px; border-radius: 3px;
+                    x: 11px + n * (15px - root.merge-progress * 10px);
+                    y: 8px + n * root.merge-progress * 5px;
+                    background: Theme.ink; border-width: 1.5px; border-color: Theme.surface;
+                }
+                merge-label := Text {
+                    x: 39px; width: parent.width - 48px; font-size: 12px; color: Theme.surface;
+                    text: (root.merge-progress >= 1 ? "松开合并 · " : "停留合并 · ") + root.merge-name;
+                    overflow: elide;
+                }
+                Rectangle { x: 0; y: parent.height - 3px; height: 3px;
+                    width: parent.width * root.merge-progress; background: Theme.accent; }
+            }
+        }
+    }
+}

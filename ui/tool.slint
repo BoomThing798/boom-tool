@@ -1,0 +1,62 @@
+import { Badge } from "group-icon.slint";
+import { Theme, Scheme } from "controls.slint";
+import { Dialogs } from "dialogs.slint";
+import { Partition } from "board.slint";
+import { Settings, Preferences } from "settings.slint";
+import { Usage } from "monitor.slint";
+
+// 复用管理窗口的表单。独立小窗由 Windows 提供标题、拖动和关闭。
+export component ToolWindow inherits Window {
+    icon: @image-url("../assets/logo.svg");
+    title: page == 1 ? (root.adding-tab ? "新建标签页" : "新建收纳格子") : page == 2 ? "编辑格子" : page == 3 ? "删除格子"
+        : page == 5 ? "移动图标" : page == 6 ? "设置" : "操作未完成";
+    default-font-family: "Microsoft YaHei UI"; default-font-size: 13px;
+    background: Theme.surface;
+    in-out property <Scheme> palette <=> Theme.palette;
+    in-out property <int> radius <=> Theme.radius;
+    in-out property <int> page;
+    in-out property <int> tab;
+    in property <bool> adding-tab;
+    in-out property <string> draft;
+    in-out property <int> tone;
+    in-out property <Badge> badge;
+    in property <bool> edit-mapped;
+    in property <[color]> colors;
+    in property <[Partition]> groups;
+    in property <string> message;
+    in property <Preferences> options;
+    in property <Usage> usage;
+    in property <Scheme> custom-palette;
+    in property <int> scale;
+    in property <string> data-path;
+    in property <string> color-error;
+    in property <bool> auto-refresh;
+    in property <bool> show-empty;
+    callback command(string);
+    callback assign(int);
+    callback preference(string,int);
+    callback change-color(string,string);
+    callback navigate(int);
+    callback switch-tab(int);
+    changed page => {root.navigate(root.page);}
+    changed tab => {root.switch-tab(root.tab);}
+    width: form-width; height: form-height;
+    out property <length> form-width: page == 6 ? 598px : page == 7 ? 456px : 420px;
+    out property <length> form-height: page == 6 ? 481px : page == 3 ? 148px : page == 5 ? min(456px,134px + 40px * groups.length) - 48px : page == 7 ? 190px : 415px;
+    if root.page != 6: Dialogs {
+        standalone: true; adding-tab: root.adding-tab; page <=> root.page; groups: root.groups; colors: root.colors;
+        draft <=> root.draft; tone <=> root.tone; badge <=> root.badge; edit-mapped: root.edit-mapped; message: root.message;
+        command(op) => {root.command(op);}
+        assign(id) => {root.assign(id);}
+    }
+    if root.page == 6: Settings {
+        standalone: true; tab <=> root.tab; options: root.options; scale: root.scale;
+        usage: root.usage; custom-palette: root.custom-palette;
+        data-path: root.data-path; auto-refresh: root.auto-refresh;
+        show-empty: root.show-empty; color-error: root.color-error;
+        close => {root.page = 0;}
+        change-color(k,v) => {root.change-color(k,v);}
+        command(c) => {root.command(c);}
+        preference(k,v) => {root.preference(k,v);}
+    }
+}

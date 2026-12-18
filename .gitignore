@@ -1,0 +1,6 @@
+/target/
+/dist/
+*.log
+*.db
+*.db-shm
+*.db-wal

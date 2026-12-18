@@ -1,0 +1,175 @@
+import { Badge, GroupIcon } from "group-icon.slint";
+import { IconScroll } from "controls.slint";
+import { Theme, Caption, Action, Glyph, Mark } from "controls.slint";
+
+export struct IconData {
+    filename: string,
+    title: string,
+    icon: image,
+    details: string,
+    selected: bool,
+    picked: bool,
+    starred: bool,
+    folder: bool,
+    mapped: bool,
+}
+export struct Partition {
+    badge: Badge,
+    id: int,
+    title: string,
+    tone: color,
+    entries: [int],
+    mapped: bool,
+    pinned: bool,
+}
+
+export global Drag {
+    in-out property <int> item: -1;
+    in-out property <int> group: -1;
+    in-out property <length> mx;
+    in-out property <length> my;
+    in-out property <string> label;
+    out property <bool> busy: item >= 0 || group >= 0;
+    public function clear() { item = -1; group = -1; }
+}
+
+component DesktopIcon inherits Rectangle {
+    in property <IconData> data;
+    in property <int> index;
+    in property <bool> multi;
+    in property <length> size;
+    in property <int> text-size;
+    callback act(int,string);
+    callback hover(string);
+    callback released;
+    background: root.data.selected || (!root.multi && root.data.picked) ? Theme.tint : hit.has-hover ? Theme.hover : transparent;
+    border-radius: Theme.small;
+    opacity: Drag.item == root.index ? 0.45 : 1;
+    if root.data.icon.width > 0: Image {
+        y: 7px; width: root.size; height: root.size; image-fit: contain; source: root.data.icon;
+    }
+    if root.data.icon.width == 0: Glyph {
+        y: 9px; size: root.size - 4px;
+        source: root.data.folder ? @image-url("../assets/icons/folder.svg") : @image-url("../assets/icons/file.svg");
+        colorize: root.data.folder ? #efb34a : #99aad0;
+    }
+    Text {
+        y: root.size + 13px; width: parent.width - 6px; height: root.text-size * 2.8px;
+        text: root.data.title; font-size: root.text-size * 1px; color: Theme.ink;
+        horizontal-alignment: center; vertical-alignment: top;
+        wrap: word-wrap; overflow: elide;
+    }
+    if root.data.starred: Glyph {
+        x: parent.width - 17px; y: 5px; size: 14px;
+        source: @image-url("../assets/icons/filled.svg"); colorize: #f4a92e;
+    }
+    if root.multi: Mark { x: 3px; y: 3px; checked: root.data.selected; }
+    hit := TouchArea {
+        mouse-cursor: pointer;
+        private property <bool> selecting;
+        private property <bool> dragged;
+        double-clicked => { if !self.selecting && !self.dragged {root.act(root.index,"open");} }
+        changed has-hover => { root.hover(self.has-hover ? root.data.details : ""); }
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                self.dragged = false;
+                self.selecting = e.modifiers.control || e.modifiers.shift || root.multi;
+            }
+            if e.kind == PointerEventKind.up && e.button == PointerEventButton.right {root.act(root.index,"context");}
+            if e.kind == PointerEventKind.up && Drag.item == root.index { root.released(); }
+            if e.kind == PointerEventKind.cancel { Drag.clear(); }
+        }
+        moved => {
+            if self.pressed && (self.dragged || abs(self.mouse-x - self.pressed-x) + abs(self.mouse-y - self.pressed-y) > 7px) {
+                self.dragged = true;
+                Drag.item = root.index;
+                Drag.label = root.data.title;
+                Drag.mx = self.absolute-position.x + self.mouse-x;
+                Drag.my = self.absolute-position.y + self.mouse-y;
+            }
+        }
+        clicked => { if !self.dragged { root.act(root.index,self.selecting ? "select" : "pick"); } }
+    }
+}
+
+export component Board inherits Rectangle {
+    in property <Partition> group;
+    in property <[IconData]> icons;
+    in property <bool> multi;
+    in property <bool> single;
+    in property <bool> highlighted;
+    in property <bool> counts;
+    in property <bool> title-icon;
+    in property <int> text-size;
+    in property <length> icon-size;
+    callback act(int,string);
+    callback group-action(int,string);
+    callback released;
+    callback hover(string);
+    border-radius: Theme.corner;
+    background: highlighted ? Theme.tint : Theme.surface;
+    opacity: Drag.group == group.id ? 0.7 : 1;
+    header := Rectangle {
+        y: 0px; height: 52px;
+        if root.title-icon: GroupIcon { x: 17px; size: 17px; badge: root.group.badge; ink: root.group.tone; }
+        Action { x: parent.width - 112px; width: 29px; height: 29px; icon-size: 16px; icon: @image-url("../assets/icons/desktop.svg"); accessible-label: "在桌面显示此格子"; tint: root.group.pinned ? Theme.accent : Theme.muted; clicked => {root.group-action(root.group.id,"pin");} }
+        name := Caption {
+            x: root.title-icon ? 43px : 18px; text: root.group.title; font-size: 15px;
+            width: min(self.preferred-width, parent.width - 205px); color: Theme.ink; font-weight: 600;
+        }
+        if root.counts: Caption { x: name.x + name.width + 9px; text: "" + root.group.entries.length; color: Theme.muted; font-size: 12px; }
+        TouchArea {
+            x: 0px; width: parent.width - 116px; mouse-cursor: root.single ? pointer : move;
+            private property <bool> dragged;
+            pointer-event(e) => {
+                if e.kind == PointerEventKind.down { self.dragged = false; }
+                if e.kind == PointerEventKind.up && Drag.group == root.group.id { root.released(); }
+                if e.kind == PointerEventKind.cancel { Drag.clear(); }
+            }
+            moved => {
+                if !root.single && self.pressed && (self.dragged || abs(self.mouse-x - self.pressed-x) + abs(self.mouse-y - self.pressed-y) > 7px) {
+                    self.dragged = true;
+                    Drag.group = root.group.id;
+                    Drag.label = root.group.title;
+                    Drag.mx = self.absolute-position.x + self.mouse-x;
+                    Drag.my = self.absolute-position.y + self.mouse-y;
+                }
+            }
+            double-clicked => { root.group-action(root.group.id,self.mouse-x >= name.x && self.mouse-x <= name.x + name.width ? "edit" : "focus"); }
+        }
+        Action {
+            x: parent.width - 78px; width: 29px; height: 29px; icon-size: 16px;
+            icon: root.single ? @image-url("../assets/icons/grid.svg") : @image-url("../assets/icons/expand.svg");
+            tint: Theme.muted; accessible-label: root.single ? "查看所有分组" : "展开分组";
+            clicked => { root.group-action(root.group.id,"focus"); }
+        }
+        Action {
+            x: parent.width - 44px; width: 29px; height: 29px; icon-size: 20px;
+            tint: Theme.muted; icon: @image-url("../assets/icons/menu.svg"); accessible-label: "编辑分组";
+            clicked => { root.group-action(root.group.id,"edit"); }
+        }
+    }
+    if root.group.entries.length == 0: Rectangle {
+        y: header.height + 1px; height: parent.height - self.y;
+        Glyph { y: parent.height/2 - 32px; size: 28px; colorize: Theme.muted; source: @image-url("../assets/icons/add.svg"); }
+        Caption { y: parent.height/2 + 5px; text: root.group.mapped ? "映射文件夹为空或暂时不可用" : "请将图标拖入桌面上的收纳格子"; color: Theme.muted; }
+    }
+    grid := IconScroll {
+        x: 10px; y: header.height + 1px;
+        width: parent.width - 13px; height: parent.height - self.y - 9px;
+        private property <int> cols: max(1,floor((self.width - 7px)/(root.icon-size + 39px)));
+        private property <length> cell: (self.width - (self.viewport-height > self.height ? 16px : 7px)) / self.cols;
+        private property <length> row-step: min(root.icon-size + 63px, max(root.icon-size + 19px + root.text-size * 2.8px, self.height / max(1,floor(self.height / (root.icon-size + 19px + root.text-size * 2.8px)))));
+        viewport-width: self.width;
+        viewport-height: max(self.height,ceil(root.group.entries.length / self.cols) * self.row-step);
+        for idx[i] in root.group.entries: DesktopIcon {
+            x: mod(i,grid.cols) * grid.cell + 2px;
+            y: floor(i / grid.cols) * grid.row-step;
+            width: grid.cell - 4px; height: grid.row-step - 3px;
+            size: root.icon-size; text-size: root.text-size; index: idx; data: root.icons[idx]; multi: root.multi;
+            act(id,op) => { root.act(id,op); }
+            released => { root.released(); }
+            hover(t) => { root.hover(t); }
+        }
+    }
+}

@@ -1,0 +1,60 @@
+import { Glyph, Theme, Caption } from "controls.slint";
+
+export struct Badge { kind: int, picture: image }
+
+global Symbols {
+    out property <[image]> images: [
+        @image-url("../assets/icons/grid.svg"), @image-url("../assets/icons/folder.svg"),
+        @image-url("../assets/icons/game.svg"), @image-url("../assets/icons/code.svg"),
+        @image-url("../assets/icons/chat.svg"), @image-url("../assets/icons/desktop.svg"),
+        @image-url("../assets/icons/photo.svg"), @image-url("../assets/icons/star.svg"),
+        @image-url("../assets/icons/file.svg"), @image-url("../assets/icons/tag.svg"),
+        @image-url("../assets/icons/link.svg"), @image-url("../assets/icons/group.svg"),
+        @image-url("../assets/icons/settings.svg"), @image-url("../assets/icons/organize.svg"),
+        @image-url("../assets/icons/search.svg")
+    ];
+    out property <[string]> labels: ["网格","文件夹","游戏","代码","聊天","电脑","图片","收藏","文档","标签","链接","分组","设置","整理","搜索","自定义"];
+}
+
+export component GroupIcon inherits Rectangle {
+    in property <Badge> badge;
+    in property <color> ink;
+    in property <length> size: 16px;
+    width: size; height: size;
+    if badge.kind >= 0: Glyph { size: root.size; source: Symbols.images[root.badge.kind]; colorize: root.ink; }
+    if badge.kind < 0: Image { width: 100%; height: 100%; source: root.badge.picture; image-fit: contain; }
+}
+
+export component IconPicker inherits Rectangle {
+    in-out property <Badge> badge;
+    in property <color> ink;
+    callback import-icon;
+    height: 108px;
+    Caption { x: 0; y: 0; height: 23px; text: "格子图标"; font-weight: 600; color: Theme.ink; }
+    Rectangle {
+        x: parent.width - self.width; y: 0; width: 90px; height: 24px;
+        Caption { x: 0; width: parent.width; horizontal-alignment: right; font-size: 13px;
+            color: Theme.accent; text: root.badge.picture.width > 0 ? "更换图片…" : "从本地导入…"; }
+        accessible-role: button; accessible-label: "导入图标";
+        TouchArea { mouse-cursor: pointer; clicked => {root.import-icon();} }
+    }
+    for name[i] in Symbols.labels: Rectangle {
+        width: 35px; height: 35px;
+        x: mod(i,8)*(parent.width - self.width)/7; y: 30px + floor(i/8)*41px;
+        private property <bool> custom: i == Symbols.images.length;
+        private property <bool> chosen: root.badge.kind == (custom ? -1 : i);
+        background: chosen ? root.ink.with-alpha(0.16) : hit.has-hover ? Theme.hover : transparent;
+        border-radius: min(8px,Theme.corner); border-width: chosen ? 1px : 0px; border-color: root.ink;
+        accessible-role: button; accessible-label: name;
+        if !self.custom: Glyph { size: 20px; source: Symbols.images[i]; colorize: parent.chosen ? root.ink : Theme.text; }
+        if self.custom && root.badge.picture.width > 0: Image { source: root.badge.picture; width: 24px; height: 24px; image-fit: contain; }
+        if self.custom && root.badge.picture.width == 0: Glyph { size: 19px; source: @image-url("../assets/icons/plus.svg"); colorize: Theme.accent; }
+        hit := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                if parent.custom && root.badge.picture.width == 0 {root.import-icon();}
+                else {root.badge.kind = parent.custom ? -1 : i;}
+            }
+        }
+    }
+}

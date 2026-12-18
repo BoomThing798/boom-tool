@@ -1,0 +1,176 @@
+export struct Scheme {
+    dark: bool, canvas: color, surface: color, ink: color,
+    text: color, muted: color, accent: color, on-accent: color,
+    tint: color, hover: color, paper: color, line: color
+}
+
+export global Theme {
+    in-out property <int> radius: 12;
+    in-out property <Scheme> palette;
+    out property <length> corner: radius * 1px;
+    out property <length> small: min(8px,corner);
+    out property <bool> dark: palette.dark;
+    out property <color> canvas: palette.canvas;
+    out property <color> surface: palette.surface;
+    out property <color> ink: palette.ink;
+    out property <color> text: palette.text;
+    out property <color> muted: palette.muted;
+    out property <color> accent: palette.accent;
+    out property <color> on-accent: palette.on-accent;
+    out property <color> tint: palette.tint;
+    out property <color> hover: palette.hover;
+    out property <color> line: palette.line;
+    out property <color> paper: palette.paper;
+}
+
+export component Caption inherits Text {
+    color: Theme.text;
+    font-size: 13px;
+    overflow: elide;
+    vertical-alignment: center;
+}
+
+// 用父级感知图标与空白处的悬停，滚动条显隐不改变网格可用宽度。
+export component IconScroll inherits TouchArea {
+    in-out property <length> viewport-y <=> content.viewport-y;
+    in-out property <length> viewport-height <=> content.viewport-height;
+    in-out property <length> viewport-width <=> content.viewport-width;
+    private property <length> overflow-y: max(0px, self.viewport-height - self.height);
+    changed overflow-y => {content.viewport-y = clamp(content.viewport-y, -root.overflow-y, 0px);}
+    content := Flickable {
+        width: parent.width; height: parent.height;
+        interactive: false;
+        @children
+    }
+    bar := Rectangle {
+        visible: root.overflow-y > 0px && (root.has-hover || hit.pressed);
+        x: parent.width - self.width; y: 3px; width: 15px;
+        height: max(1px,parent.height - 18px);
+        private property <length> grip-height: min(self.height,max(30px,self.height * (root.height / max(1px,root.viewport-height))));
+        private property <length> travel: max(1px,self.height - self.grip-height);
+        private property <length> grip-top: clamp(-content.viewport-y / max(1px,root.overflow-y),0,1) * self.travel;
+        Rectangle {
+            width: hit.has-hover || hit.pressed ? 10px : 7px;
+            animate width {duration: 90ms;}
+            border-radius: min(self.width/2,Theme.small);
+            background: Theme.ink.with-alpha(0.12);
+            Rectangle {
+                y: bar.grip-top; height: bar.grip-height;
+                border-radius: parent.border-radius;
+                background: hit.pressed ? Theme.accent : Theme.ink.with-alpha(hit.has-hover ? 0.82 : 0.55);
+            }
+        }
+        hit := TouchArea {
+            private property <length> grab;
+            mouse-cursor: pointer;
+            function seek() {
+                content.viewport-y = -root.overflow-y * clamp((self.mouse-y - self.grab)/parent.travel,0,1);
+            }
+            pointer-event(e) => {
+                if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+                    let offset = self.mouse-y - parent.grip-top;
+                    self.grab = offset >= 0px && offset <= parent.grip-height ? offset : parent.grip-height/2;
+                    self.seek();
+                }
+            }
+            moved => { if self.pressed { self.seek(); } }
+            scroll-event(e) => {
+                content.viewport-y = clamp(content.viewport-y + e.delta-y, -root.overflow-y, 0px);
+                accept
+            }
+        }
+    }
+}
+
+export component Glyph inherits Image {
+    in property <length> size: 18px;
+    width: size;
+    height: size;
+    colorize: Theme.text;
+    image-fit: contain;
+}
+
+export component Action inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> primary;
+    in property <bool> outlined;
+    in property <bool> selected;
+    in property <bool> enabled: true;
+    in property <length> icon-size: 18px;
+    in property <color> tint: primary ? Theme.on-accent : selected ? Theme.accent : Theme.text;
+    callback clicked;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-enabled: enabled;
+    accessible-action-default => { if (enabled) { clicked(); } }
+    height: 34px;
+    width: 34px;
+    border-radius: Theme.small;
+    
+    opacity: enabled ? 1 : 0.48;
+    background: primary ? (area.pressed ? Theme.accent.darker(17%) : area.has-hover ? Theme.accent.darker(7%) : Theme.accent)
+        : area.pressed ? Theme.tint : area.has-hover ? Theme.hover : selected ? Theme.tint : outlined ? Theme.paper : transparent;
+    animate background { duration: 110ms; }
+    HorizontalLayout {
+        alignment: center;
+        spacing: 7px;
+        if root.icon.width > 0: Rectangle { width: root.icon-size; Glyph { size: root.icon-size; source: root.icon; colorize: root.tint; } }
+        if root.label != "": Text { text: root.label; font-size: 13px; font-weight: root.primary || root.selected ? 600 : 400; color: root.tint; vertical-alignment: center; }
+    }
+    area := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component OptionMenu inherits Rectangle {
+    in property <image> icon;
+    in property <[string]> items;
+    in property <int> current;
+    in property <bool> marked;
+    callback picked(int);
+    height: 32px;
+    border-radius: Theme.small;
+    background: area.has-hover ? Theme.paper : transparent;
+    Glyph { x: 6px; size: 16px; source: root.icon; colorize: root.marked ? Theme.accent : Theme.text; }
+    Caption { x: 28px; text: root.items[root.current]; color: root.marked ? Theme.accent : Theme.text; }
+    Glyph { x: parent.width - 19px; source: @image-url("../assets/icons/down.svg"); size: 14px; }
+    area := TouchArea { mouse-cursor: pointer; clicked => { menu.show(); } }
+    menu := PopupWindow {
+        x: root.width - self.width;
+        y: root.height + 3px;
+        width: 150px;
+        height: root.items.length * 34px + 10px;
+        Rectangle {
+            drop-shadow-blur: 10px; drop-shadow-color: #15213a1f;
+            border-radius: Theme.small;
+            background: Theme.surface;
+            for val[i] in root.items: Rectangle {
+                x: 5px; y: 5px + i * 34px;
+                width: parent.width - 10px; height: 33px;
+                border-radius: Theme.small;
+                background: hit.has-hover ? Theme.paper : transparent;
+                Caption { x: 10px; text: val; color: i == root.current ? Theme.accent : Theme.text; }
+                if i == root.current: Glyph { x: parent.width - 25px; source: @image-url("../assets/icons/check.svg"); colorize: Theme.accent; size: 15px; }
+                hit := TouchArea { mouse-cursor: pointer; clicked => { menu.close(); root.picked(i); } }
+            }
+        }
+    }
+}
+
+export component Mark inherits Rectangle {
+    in property <bool> checked;
+    in property <bool> partial;
+    width: 17px; height: 17px;
+    border-radius: Theme.small;
+    background: checked || partial ? Theme.accent : Theme.surface;
+    border-width: checked || partial ? 0 : 1px;
+    border-color: Theme.muted;
+    if checked || partial: Glyph {
+        size: 14px;
+        source: root.checked ? @image-url("../assets/icons/check.svg") : @image-url("../assets/icons/minus.svg");
+        colorize: Theme.on-accent;
+    }
+}

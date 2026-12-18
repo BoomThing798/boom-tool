@@ -1,0 +1,137 @@
+import { Theme, Scheme, Glyph, Caption, Action } from "controls.slint";
+
+component ColorRow inherits Rectangle {
+    in property <string> label;
+    in property <string> hex;
+    in property <[color]> samples;
+    callback pick(string);
+    height: 48px;
+
+    private property <[string]> digits: ["0","1","2","3","4","5","6","7","8","9","A","B","C","D","E","F"];
+    pure function byte-hex(value: int) -> string {
+        root.digits[floor(value / 16)] + root.digits[mod(value, 16)]
+    }
+    pure function code(paint: color) -> string {
+        "#" + root.byte-hex(paint.red) + root.byte-hex(paint.green) + root.byte-hex(paint.blue)
+    }
+    public function sync-text() { field.text = root.hex.to-uppercase(); }
+    init => { root.sync-text(); }
+    changed hex => { root.sync-text(); }
+
+    Caption { x: 0; text: root.label; color: Theme.ink; font-weight: 600; font-size: 14px; }
+    for paint[i] in root.samples: Rectangle {
+        x: 86px + i * 44px; width: 36px; height: 36px;
+        private property <string> value: root.code(paint);
+        private property <bool> chosen: root.hex.to-uppercase() == self.value;
+        accessible-role: button;
+        accessible-label: root.label + " " + self.value;
+        accessible-action-default => { root.pick(self.value); }
+        Rectangle {
+            width: hit.has-hover || parent.chosen ? 29px : 25px; height: self.width;
+            border-radius: self.width / 2;
+            background: paint;
+            border-color: Theme.ink.with-alpha(0.14); border-width: 1px;
+            if parent.chosen: Glyph {
+                source: @image-url("../assets/icons/check.svg"); size: 17px;
+                colorize: paint.red * 0.30 + paint.green * 0.59 + paint.blue * 0.11 > 155 ? #172336 : white;
+            }
+        }
+        hit := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.pick(parent.value); }
+        }
+    }
+    Rectangle {
+        x: parent.width - self.width; width: 116px; height: 34px;
+        background: Theme.paper; border-radius: Theme.small;
+        border-color: Theme.accent; border-width: field.has-focus ? 1px : 0px;
+        Rectangle {
+            width: parent.width - 18px; clip: true;
+            field := TextInput {
+                font-family: "Consolas"; font-size: 15px; color: Theme.ink;
+                single-line: true; horizontal-alignment: center; vertical-alignment: center;
+                selection-background-color: Theme.accent;
+                selection-foreground-color: Theme.on-accent;
+                accessible-label: root.label + "十六进制色值";
+                accepted => { root.pick(self.text.to-uppercase()); self.select-all(); }
+                key-pressed(e) => {
+                    if e.text == Key.Escape && self.text != root.hex {
+                        root.sync-text();
+                        return accept;
+                    }
+                    reject
+                }
+            }
+        }
+    }
+}
+
+export component ColorEditor inherits Rectangle {
+    in property <Scheme> preview;
+    in property <string> bg-hex;
+    in property <string> ink-hex;
+    in property <string> accent-hex;
+    in property <string> error;
+    callback change(string, string);
+    private property <string> input-error;
+
+    function apply(key: string, value: string) {
+        if key != "reset" && value.character-count != 7 {
+            root.input-error = "请输入 # 和 6 位十六进制数字，例如 #495BD2。";
+            return;
+        }
+        root.input-error = "";
+        root.change(key, value);
+        bg.sync-text();
+        ink.sync-text();
+        accent.sync-text();
+    }
+
+    Caption { x: 0; y: 6px; height: 24px; text: "自定义配色"; color: Theme.ink; font-size: 15px; font-weight: 600; }
+    Caption { x: 0; y: 33px; height: 21px; text: "点击色块立即应用，也可以输入色值后按回车。"; color: Theme.muted; font-size: 12px; }
+    Action {
+        x: parent.width - self.width; y: 12px; width: 120px;
+        tint: Theme.accent; icon: @image-url("../assets/icons/refresh.svg"); icon-size: 16px;
+        label: "恢复默认配色"; clicked => { root.apply("reset", ""); }
+    }
+
+    bg := ColorRow {
+        y: 71px; label: "背景色"; hex: root.bg-hex;
+        samples: [#ffffff, #ebf1ff, #e8f6f2, #fff3df, #191d26, #102d2b, #28213d];
+        pick(value) => { root.apply("bg", value); }
+    }
+    ink := ColorRow {
+        y: 133px; label: "文字颜色"; hex: root.ink-hex;
+        samples: root.preview.dark
+            ? [#f4f7fc, #dfe5ee, #d2e4ff, #cbf3e8, #ffe6bb, #ffcedf, #e7d8ff]
+            : [#1a2233, #414e5f, #243d6b, #163f41, #4b3525, #5b233e, #3e2b62];
+        pick(value) => { root.apply("ink", value); }
+    }
+    accent := ColorRow {
+        y: 195px; label: "强调色"; hex: root.accent-hex;
+        samples: root.preview.dark
+            ? [#a7b0ff, #becade, #87bdff, #5cd9bb, #ffb65e, #ff89b0, #c19bff]
+            : [#495bd2, #3c485d, #1963c5, #027264, #a34c00, #b33761, #773ac2];
+        pick(value) => { root.apply("accent", value); }
+    }
+
+    Text {
+        x: 0; y: 252px; width: parent.width; height: 36px; font-size: 12px;
+        wrap: char-wrap; overflow: elide; vertical-alignment: top;
+        color: root.input-error == "" && root.error == "" ? Theme.muted : Theme.dark ? #ffaca5 : #b63746;
+        text: root.input-error != "" ? root.input-error : root.error != "" ? root.error
+            : "色值格式为 #RRGGBB，例如 #495BD2。";
+    }
+    Caption { x: 0; y: 294px; height: 84px; text: "预览"; color: Theme.ink; font-size: 14px; font-weight: 600; }
+    Rectangle {
+        x: 86px; y: 294px; width: parent.width - self.x; height: 84px;
+        background: root.preview.surface; border-radius: Theme.corner;
+        border-width: 1px; border-color: root.preview.line;
+        Glyph { x: 18px; size: 27px; source: @image-url("../assets/icons/folder.svg"); colorize: root.preview.accent; }
+        Caption { x: 58px; y: 18px; height: 24px; text: "常用工具"; color: root.preview.ink; font-weight: 600; font-size: 15px; }
+        Caption { x: 58px; y: 43px; height: 21px; text: "3 个项目"; color: root.preview.muted; font-size: 12px; }
+        Glyph { x: parent.width - 140px; size: 23px; source: @image-url("../assets/icons/code.svg"); colorize: root.preview.text; }
+        Glyph { x: parent.width - 92px; size: 23px; source: @image-url("../assets/icons/photo.svg"); colorize: root.preview.text; }
+        Glyph { x: parent.width - 44px; size: 23px; source: @image-url("../assets/icons/chat.svg"); colorize: root.preview.accent; }
+    }
+}

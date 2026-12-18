@@ -1,0 +1,216 @@
+import { Action, Caption, Theme, Scheme } from "controls.slint";
+
+import { ColorEditor } from "palette.slint";
+import { Usage, MonitorCard } from "monitor.slint";
+
+export struct Preferences {
+    mode: int, bg-hex: string, ink-hex: string, accent-hex: string,
+    login: bool, manage: bool, restore-on-exit: bool, interval: int,
+    opacity: int, title-icon: bool, counts: bool, text-size: int,
+    extensions: bool, snap: bool, hover-expand: bool, monitor: bool, todo: bool, todo-default: int,
+}
+
+component Choice inherits Rectangle {
+    in property <[string]> items;
+    in property <int> current;
+    callback select(int);
+    height: 32px;
+    HorizontalLayout {
+        spacing: 3px;
+        for title[i] in root.items: Action {
+            width: (root.width - (root.items.length - 1)*3px) / root.items.length;
+            height: 32px; label: title; selected: i == root.current;
+            clicked => {root.select(i);}
+        }
+    }
+}
+
+component Setting inherits Rectangle {
+    in property <string> title;
+    in property <string> hint;
+    in property <length> hint-width: self.width - 4px;
+    height: 64px;
+    Caption { x: 0; y: 8px; height: 24px; text: root.title; font-size: 14px; font-weight: 600; color: Theme.ink; }
+    Caption { x: 0; y: 33px; height: 21px; width: root.hint-width; text: root.hint; color: Theme.muted; font-size: 12px; }
+    @children
+}
+
+component Toggle inherits Setting {
+    in property <bool> checked;
+    callback toggled;
+    accessible-role: checkbox; accessible-label: self.title; accessible-checked: checked;
+    accessible-action-default => {root.toggled();}
+    Rectangle {
+        width: 36px; height: 20px; x: parent.width - self.width;
+        background: root.checked ? Theme.accent : hit.has-hover ? Theme.muted : Theme.dark ? #505767 : #c4cedb;
+        border-radius: min(10px, Theme.corner);
+        Rectangle {
+            width: 14px; height: 14px; border-radius: min(7px, Theme.small); background: root.checked ? Theme.on-accent : white;
+            x: root.checked ? 19px : 3px;
+            animate x {duration:120ms;}
+        }
+    }
+    hit := TouchArea { mouse-cursor: pointer; clicked => {root.toggled();} }
+}
+
+component Adjust inherits Rectangle {
+    in property <int> low;
+    in property <int> high;
+    in property <int> step: 1;
+    in property <int> value;
+    in property <string> unit;
+    callback picked(int);
+    height: 36px;
+    private property <float> fraction: (value - low) / (high - low);
+    private property <length> span: max(20px, self.width - 66px);
+    Rectangle {
+        x: 7px; height: 4px; width: root.span; background: Theme.line; border-radius: min(2px, Theme.small);
+        Rectangle { x: 0; width: parent.width * root.fraction; background: Theme.accent; border-radius: min(2px,Theme.small); }
+    }
+    Rectangle {
+        x: root.span * root.fraction; width: 14px; height: 14px;
+        border-radius: min(7px,Theme.small); background: Theme.accent;
+    }
+    Caption { x: parent.width - 49px; width: 49px; text: root.value + root.unit; color: Theme.accent; horizontal-alignment: right; font-weight: 600; }
+    TouchArea {
+        x: 0; width: root.span + 14px; mouse-cursor: pointer;
+        function update-value() {
+            let next = root.low + root.step*round(clamp((self.mouse-x - 7px)/root.span,0,1)*(root.high - root.low)/root.step);
+            if next != root.value {root.picked(next);}
+        }
+        pointer-event(e) => {if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {self.update-value();}}
+        moved => { if self.pressed {self.update-value();} }
+    }
+}
+
+export component Settings inherits Rectangle {
+    in property <bool> standalone;
+    in property <Usage> usage;
+    in property <Preferences> options;
+    in property <Scheme> custom-palette;
+    in property <int> scale;
+    in property <bool> auto-refresh;
+    in property <bool> show-empty;
+    in property <string> data-path;
+    in-out property <int> tab;
+    callback preference(string,int);
+    callback command(string);
+    in property <string> color-error;
+    callback change-color(string,string);
+    callback close();
+    background: #17234255;
+    init => { keys.focus(); }
+    keys := FocusScope {
+        key-pressed(e) => {if e.text == Key.Escape {root.close();return accept;} reject}
+    }
+    TouchArea {clicked => {root.close();} scroll-event(e) => {accept}}
+    panel := Rectangle {
+        y: root.standalone ? -55px : (parent.height - self.height)/2;
+        width: 598px; height: 536px;
+        background: Theme.surface; border-radius: Theme.corner;
+        drop-shadow-blur: 22px; drop-shadow-color: #14224328;
+        TouchArea {}
+        if !root.standalone: Caption { x: 30px; y: 22px; height: 32px; text: "设置"; font-size: 21px; font-weight: 700; color: Theme.ink; }
+        if !root.standalone: Action {
+            x: parent.width - 55px; y: 21px; icon: @image-url("../assets/icons/close.svg"); accessible-label: "关闭设置";
+            clicked => {root.close();}
+        }
+        for name[i] in ["常规","外观","自定义配色","文件与交互","组件","使用指南"]: Rectangle {
+            x: 25px + (i == 0 ? 0px : i == 1 ? 70px : i == 2 ? 140px : i == 3 ? 250px : i == 4 ? 352px : 447px);
+            y: 65px; width: i < 2 ? 53px : i < 4 ? 94px : 80px; height: 34px;
+            Caption { text: name; font-size: 14px; font-weight: root.tab == i ? 700 : 500;
+                color: root.tab == i || nav.has-hover ? Theme.accent : Theme.muted; }
+            if root.tab == i: Rectangle { width: 21px; height: 3px; y: parent.height - 3px; background: Theme.accent; border-radius: min(2px,Theme.small); }
+            nav := TouchArea { mouse-cursor: pointer; clicked => { root.tab = i; } }
+        }
+        body := Rectangle {
+            x: 32px; y: 116px; width: parent.width - 64px; height: 395px;
+            if root.tab == 0: Rectangle {
+                Toggle { height: 56px; y: 0px; title: "登录时启动"; hint: "登录 Windows 后自动启动 Boom 桌面"; checked: root.options.login;
+                    toggled => {root.preference("login",self.checked ? 0 : 1);} }
+                Toggle { height: 56px; y: 56px; title: "启动时打开管理窗口"; hint: "关闭后直接显示已固定的桌面格子"; checked: root.options.manage;
+                    toggled => {root.preference("manage",self.checked ? 0 : 1);} }
+                Toggle { height: 56px; y: 112px; title: "自动刷新"; hint: "定期检查收纳文件夹和映射目录的变化"; checked: root.auto-refresh;
+                    toggled => {root.command("refresh-pref");} }
+                Setting { height: 56px; y: 168px; title: "刷新间隔"; hint: "间隔越长，后台检查次数越少";
+                    Choice { x: parent.width - self.width; width: 241px; current: root.options.interval;
+                        items: ["3 秒","5 秒","15 秒","30 秒"]; select(v) => {root.preference("interval",v);} }
+                }
+                Toggle { height: 56px; y: 224px; title: "显示隐藏的空格子"; hint: "在管理窗口中保留未固定的空格子"; checked: root.show-empty;
+                    toggled => {root.command("empty");} }
+                Toggle { height: 56px; y: 280px; title: "退出时恢复桌面图标";
+                    hint: root.options.restore-on-exit ? "下次启动重新收纳原件。写回公共桌面可能需要授权。" : "退出后保留收纳，下次启动直接显示。";
+                    checked: root.options.restore-on-exit;
+                    toggled => {root.preference("restore-on-exit",self.checked ? 0 : 1);} }
+                Setting { height: 56px; y: 336px; title: "本地数据目录"; hint: root.data-path; hint-width: self.width - 95px;
+                    Action { x: parent.width - self.width; width: 86px; tint: Theme.accent; label: "打开"; icon: @image-url("../assets/icons/open.svg"); clicked => {root.command("data");} }
+                }
+            }
+            if root.tab == 1: Rectangle {
+                Setting { y: 0px; title: "界面与格子圆角"; hint: "调到 0 即为直角";
+                    Choice { x: 168px; width: 116px; items: ["直角","圆角"]; current: Theme.radius == 0 ? 0 : 1;
+                        select(v) => {root.preference("radius", v == 0 ? 0 : 12);} }
+                    Adjust { x: parent.width - self.width; width: 223px; low: 0; high: 24; unit: " px"; value: Theme.radius;
+                        picked(v) => {root.preference("radius",v);} }
+                }
+                Setting { y: 64px; title: "界面风格"; hint: "管理窗口和桌面格子同步切换";
+                    Choice { x: parent.width - self.width; width: 313px; items: ["跟随系统","浅色","深色","自定义"]; current: root.options.mode;
+                        select(v) => {root.preference("mode",v); if v == 3 {root.tab = 2;}} }
+                }
+                Setting { y: 128px; title: "格子不透明度"; hint: "影响所有桌面格子的背景和图标";
+                    Adjust { x: parent.width - self.width; width: 234px; low: 60; high: 100; step: 5; unit: "%"; value: root.options.opacity;
+                        picked(v) => {root.preference("opacity",v);} }
+                }
+                Setting { y: 192px; title: "图标文字大小"; hint: "单独调整图标下方和列表中的文字";
+                    Adjust { x: parent.width - self.width; width: 234px; low: 11; high: 16; unit: " px"; value: root.options.text-size;
+                        picked(v) => {root.preference("text-size",v);} }
+                }
+                Toggle { y: 256px; title: "标题图标"; hint: "在格子名称前显示彩色图标"; checked: root.options.title-icon;
+                    toggled => {root.preference("title-icon",self.checked ? 0 : 1);} }
+                Toggle { y: 320px; title: "项目数量"; hint: "在标题旁显示格子里的项目数"; checked: root.options.counts;
+                    toggled => {root.preference("counts",self.checked ? 0 : 1);} }
+            }
+            if root.tab == 2: ColorEditor {
+                preview: root.custom-palette;
+                bg-hex: root.options.bg-hex; ink-hex: root.options.ink-hex; accent-hex: root.options.accent-hex;
+                error: root.color-error; change(key,col) => {root.change-color(key,col);}
+            }
+            if root.tab == 3: Rectangle {
+                Setting { y: 0px; title: "图标大小"; hint: "调整图标视图的显示尺寸";
+                    Choice { x: parent.width - self.width; width: 220px; current: root.scale; items: ["小","中","大","特大"]; select(v) => {root.preference("scale",v);} }
+                }
+                Toggle { y: 64px; title: "显示文件扩展名"; hint: "快捷方式始终显示简短名称"; checked: root.options.extensions;
+                    toggled => {root.preference("extensions",self.checked ? 0 : 1);} }
+                Setting { y: 128px; title: "图标操作"; hint: "单击选中，双击打开，右键显示 Windows 系统菜单"; }
+                Toggle { y: 192px; title: "拖动时自动吸附"; hint: "靠近屏幕边缘或相邻格子时自动对齐"; checked: root.options.snap;
+                    toggled => {root.preference("snap",self.checked ? 0 : 1);} }
+                Toggle { y: 256px; title: "悬停展开"; hint: "鼠标停留在已收起的格子上时自动展开"; checked: root.options.hover-expand;
+                    toggled => {root.preference("hover-expand",self.checked ? 0 : 1);} }
+            }
+            if root.tab == 4: Rectangle {
+                Toggle { y: 0; title: "在桌面显示 CPU 和内存监控"; hint: "关闭后保留组件位置，不影响桌面格子"; checked: root.options.monitor;
+                    toggled => { root.preference("monitor",self.checked ? 0 : 1); } }
+                Rectangle {
+                    y: 67px; height: 150px; background: Theme.canvas; border-radius: Theme.corner;
+                    MonitorCard { width: 300px; height: 138px; usage: root.usage; }
+                }
+                Toggle { y: 225px; title: "在桌面显示待办事件"; hint: "仅启用时弹出提醒，关闭后保留所有事件"; checked: root.options.todo;
+                    toggled => { root.preference("todo",self.checked ? 0 : 1); } }
+                Caption { y: 295px; height: 24px; text: "新事件默认提醒"; font-weight: 600; color: Theme.ink; }
+                Choice { x: 0; y: 325px; width: parent.width; current: root.options.todo-default;
+                    items: ["不提醒","准时","提前 5 分","提前 10 分","提前 30 分","提前 1 小时"];
+                    select(v) => {root.preference("todo-default",v);} }
+                Caption { y: 364px; height: 23px; text: "可在每条事件中单独调整。未设置时间的事件不提醒。"; color: Theme.muted; font-size: 12px; }
+            }
+            if root.tab == 5: Rectangle {
+                Setting { y: 0px; title: "收纳桌面图标"; hint: "新建格子后，把快捷方式、文件或文件夹拖到桌面的格子里。"; }
+                Setting { y: 67px; title: "保留原文件夹"; hint: "选择映射文件夹，在桌面查看内容，文件路径保持不变。"; }
+                Setting { y: 134px; title: "调整格子"; hint: "拖标题移动，拖右下角缩放。双击名称可编辑，双击标题空白处可收起。"; }
+                Setting { y: 201px; title: "退出与还原"; hint: "默认退出后保留收纳。托盘菜单中的“还原全部图标”可将原件移回原位置。"; }
+                Setting { y: 268px; title: "键盘操作"; hint: "管理窗口中按 Ctrl + F 搜索，F5 刷新，Esc 返回。"; }
+                Action { x: 0px; y: 350px; width: 121px; primary: true; icon: @image-url("../assets/icons/plus.svg"); label: "新建格子";
+                    clicked => {root.close(); root.command("new");} }
+            }
+        }
+    }
+}

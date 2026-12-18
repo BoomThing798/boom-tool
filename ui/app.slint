@@ -1,0 +1,281 @@
+import { Badge } from "group-icon.slint";
+export { Badge } from "group-icon.slint";
+import { Action, Caption, Glyph, OptionMenu, Theme, Scheme } from "controls.slint";
+import { Partition, IconData, Board, Drag } from "board.slint";
+import { Dialogs } from "dialogs.slint";
+import { Settings, Preferences } from "settings.slint";
+export { IconData, Partition, Preferences, Scheme }
+export { WelcomeWindow } from "welcome.slint";
+export { BoxWindow, TabSpan } from "widget.slint";
+export { ToolWindow } from "tool.slint";
+import { Usage } from "monitor.slint";
+export { Usage }
+export { TodoItem, ReminderWindow } from "todo.slint";
+
+export component AppWindow inherits Window {
+    title: "Boom 桌面  ·  管理图标";
+    icon: @image-url("../assets/logo.svg");
+    preferred-width: 1296px; preferred-height: 804px;
+    min-width: 960px; min-height: 630px;
+    default-font-family: "Microsoft YaHei UI"; default-font-size: 13px;
+    background: Theme.canvas;
+    in-out property <Scheme> palette <=> Theme.palette;
+    in property <Scheme> custom-palette;
+    in-out property <int> radius <=> Theme.radius;
+    in property <Preferences> options;
+    in property <Usage> usage;
+    in property <bool> detached;
+    in property <string> color-error;
+    in-out property <int> settings-page;
+    callback change-color(string,string);
+    forward-focus: keys;
+    in property <[IconData]> icons;
+    in property <[Partition]> groups;
+    in property <[Partition]> destinations;
+    in property <[Partition]> sections;
+    in property <[color]> colors;
+    in property <int> total;
+    in property <int> matching;
+    in property <int> selected;
+    in property <int> filter-by;
+    in property <int> sort-by;
+    in property <int> scale;
+    in property <bool> only-stars;
+    in property <bool> single;
+    in property <bool> boxes-visible;
+    in-out property <int> revision;
+    in property <bool> show-empty;
+    in property <bool> auto-refresh;
+    in property <string> data-path;
+    in property <string> message;
+    in property <string> notice;
+    in property <bool> edit-mapped;
+    in-out property <string> search;
+    in-out property <int> modal;
+    in-out property <string> draft;
+    in-out property <int> tone;
+    in-out property <Badge> badge;
+    in-out property <bool> multi;
+    in-out property <int> page;
+    public function reset-focus() {keys.focus();}
+    private property <string> hovered;
+    private property <length> margin: root.width < 1100px ? 15px : 21px;
+    private property <length> gap: 15px;
+    private property <int> max-cols: root.width < 1050px ? 2 : root.width >= 1650px ? 4 : 3;
+    private property <int> rows: single ? 1 : clamp(ceil(root.sections.length / max-cols), 1, root.height >= 1010px ? 3 : 2);
+    private property <int> cols: single ? 1 : clamp(ceil(root.sections.length / rows), 1, max-cols);
+    out property <bool> dragging: Drag.busy;
+    out property <int> capacity: rows * cols;
+    private property <int> pages: max(1,ceil(root.sections.length / root.capacity));
+    private property <length> bw: (zone.width + gap) / cols;
+    private property <length> bh: (zone.height + gap) / rows;
+    private property <int> target: Drag.busy && Drag.mx >= zone.x && Drag.my >= zone.y && Drag.mx < zone.x + zone.width && Drag.my < zone.y + zone.height ?
+        floor((Drag.my - zone.y) / bh) * cols + floor((Drag.mx - zone.x) / bw) : -1;
+    callback command(string);
+    callback item-action(int,string);
+    callback group-action(int,string);
+    callback dropped(int,int,int);
+    callback assign(int);
+    callback query(string);
+    callback preference(string,int);
+    changed pages => { root.page = min(root.page,root.pages - 1); }
+    changed page => { root.hovered = ""; }
+    changed modal => { if root.modal == 0 { keys.focus(); } }
+    function finish-drop() {
+        if root.target >= 0 && root.target + root.page * root.capacity < root.sections.length {
+            root.dropped(Drag.item,Drag.group,root.sections[root.target + root.page * root.capacity].id);
+        }
+        Drag.clear();
+    }
+    function escape() {
+        Drag.clear();
+        if root.modal != 0 { root.modal = 0; }
+        else if root.multi { root.command("cancel"); }
+        else if root.search != "" { root.search = ""; root.query(""); }
+        else if root.single { root.command("back"); }
+
+    }
+    keys := FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Escape { root.escape(); return accept; }
+            if root.modal == 0 {
+                if e.modifiers.control && e.text == "f" { input.focus(); return accept; }
+                if e.modifiers.control && e.text == "a" { root.command("all"); return accept; }
+                if e.text == Key.F5 { root.command("refresh"); return accept; }
+                if e.text == Key.RightArrow {root.page = min(root.pages - 1, root.page + 1); return accept;}
+                if e.text == Key.LeftArrow {root.page = max(0, root.page - 1); return accept;}
+            }
+            reject
+        }
+    }
+
+
+    TouchArea { clicked => { keys.focus(); } }
+    top := Rectangle {
+        x: root.margin; y: 9px; width: root.width - root.margin*2; height: 58px;
+        Image { x: 0px; source: @image-url("../assets/logo.svg"); width: 36px; height: 36px; }
+        Caption { x: 47px; text: "Boom 桌面"; font-size: 19px; font-weight: 700; color: Theme.ink; }
+
+        find := Rectangle {
+            x: 178px; width: min(340px,tools.x - self.x - 12px); height: 36px;
+            border-radius: Theme.small; background: Theme.surface;
+            border-width: input.has-focus ? 1px : 0px; border-color: Theme.accent;
+            Glyph { x: 11px; size: 17px; source: @image-url("../assets/icons/search.svg"); colorize: Theme.muted; }
+            if root.search == "": Caption { x: 37px; text: "搜索图标"; color: Theme.muted; }
+            if root.search == "" && self.width > 216px: Caption { x: parent.width - 56px; text: "Ctrl F"; font-size: 11px; color: Theme.muted; }
+            input := TextInput {
+                x: 37px; width: parent.width - 69px; height: parent.height;
+                text <=> root.search; color: Theme.ink; vertical-alignment: center; single-line: true;
+                selection-background-color: Theme.accent;
+                edited => { root.query(self.text); }
+                accepted => { keys.focus(); }
+                key-pressed(e) => {
+                    if e.text == Key.Escape { root.search = "";root.query("");keys.focus();return accept;}
+                    reject
+                }
+            }
+            if root.search != "": Action {
+                x: parent.width - 31px; width: 25px; height: 25px; icon-size: 15px;
+                icon: @image-url("../assets/icons/close.svg");
+                clicked => { root.search = "";root.query("");keys.focus(); }
+            }
+        }
+        tools := Rectangle {
+            x: parent.width - self.width; width: 460px;
+            Action { x: 224px; width: 113px; height: 36px; icon: @image-url("../assets/icons/folder.svg"); label: "映射文件夹"; clicked => {root.command("map");} }
+            Action { x: 0px; icon: @image-url("../assets/icons/refresh.svg"); accessible-label: "刷新格子"; clicked => {root.command("refresh");} }
+            Action { x: 39px; icon: @image-url("../assets/icons/settings.svg"); accessible-label: "设置"; clicked => {root.settings-page=0; root.modal = 6;} }
+
+            Action {
+                x: 100px; width: 113px; height: 36px; outlined: true;
+                icon: @image-url("../assets/icons/desktop.svg"); label: root.boxes-visible ? "隐藏格子" : "显示格子";
+                clicked => {keys.focus(); root.command("desktop");}
+            }
+            Action {
+                x: 346px; width: 114px; height: 36px; primary: true;
+                icon: @image-url("../assets/icons/plus.svg"); label: "新建格子";
+                clicked => {root.command("new");}
+            }
+        }
+    }
+    bar := Rectangle {
+        x: root.margin; y: top.y + top.height + 2px; width: top.width; height: 43px;
+        
+        if !root.multi: Rectangle {
+            Action {
+                x: 0px; width: 115px; height: 35px;
+                icon: root.single ? @image-url("../assets/icons/left.svg") : @image-url("../assets/icons/grid.svg");
+                label: root.single ? "全部分组" : "全部图标"; selected: !root.only-stars;
+                clicked => {keys.focus();root.command("back");}
+            }
+            Action {
+                x: 121px; width: 98px; height: 35px;
+                icon: @image-url("../assets/icons/star.svg"); label: "收藏"; selected: root.only-stars;
+                clicked => {keys.focus();root.command("stars");}
+            }
+            Action {
+                x: parent.width - 94px; width: 91px; label: "多选"; icon: @image-url("../assets/icons/select.svg");
+                clicked => {keys.focus();root.multi = true;}
+            }
+
+            OptionMenu {
+                x: parent.width - 222px; width: 108px;
+                icon: @image-url("../assets/icons/sort.svg");
+                current: root.sort-by; items: ["名称排序","最近修改","收藏优先","手动排序"];
+                picked(i) => { root.preference("sort",i); }
+            }
+            OptionMenu {
+                x: parent.width - 344px; width: 111px;
+                icon: @image-url("../assets/icons/filter.svg");
+                current: root.filter-by; marked: root.filter-by > 0;
+                items: ["全部类型","快捷方式","文件夹","普通文件","映射项目"];
+                picked(i) => {root.preference("filter",i);}
+            }
+        }
+        if root.multi: Rectangle {
+            
+            Caption { x: 16px; text: "已选择 " + root.selected + " 个图标"; font-weight: 600; color: Theme.accent; }
+            Action { x: 158px; width: 74px; label: "全选"; clicked => {root.command("all");} }
+            Action { x: parent.width - 365px; width: 116px; label: "切换收藏"; icon: @image-url("../assets/icons/star.svg"); enabled: root.selected > 0; clicked => {root.command("star");} }
+            Action { x: parent.width - 230px; width: 131px; label: "移动图标"; icon: @image-url("../assets/icons/organize.svg"); primary: true; enabled: root.selected > 0; clicked => {root.modal = 5;} }
+            Action { x: parent.width - 85px; width: 75px; label: "取消"; clicked => {root.command("cancel");} }
+        }
+    }
+    zone := Rectangle {
+        x: root.margin; y: bar.y + bar.height + 10px; width: top.width; height: root.height - self.y - 57px;
+        for i in min(root.capacity, max(0,root.sections.length - root.page * root.capacity)): Board {
+            group: root.sections[root.page * root.capacity + i];
+            icons: root.icons; title-icon: root.options.title-icon; counts: root.options.counts; text-size: root.options.text-size;
+            x: mod(i,root.cols)*root.bw; y: floor(i/root.cols)*root.bh;
+            width: root.bw - root.gap; height: root.bh - root.gap;
+            single: root.single; multi: root.multi; 
+           
+            highlighted: root.target == i;
+            icon-size: 34px + root.scale * 7px;
+            act(id,op) => { keys.focus();root.item-action(id,op); }
+            group-action(id,op) => {keys.focus();root.group-action(id,op);}
+            released => { root.finish-drop(); }
+            hover(t) => { root.hovered = t; }
+        }
+        if root.groups.length == 0: Rectangle {
+            
+            Image { y: parent.height/2 - 103px; width: 52px; height: 52px; source: @image-url("../assets/logo.svg"); }
+            Caption { y: parent.height/2 - 34px; text: "新建第一个收纳格子"; font-size: 20px; font-weight: 600; color: Theme.ink; }
+            Caption { y: parent.height/2 + 8px; text: "把图标拖进桌面上的格子，文件就会移入收纳文件夹。其他桌面图标保持原样。"; }
+            Action { y: parent.height/2 + 56px; width: 148px; height: 39px; primary: true; icon: @image-url("../assets/icons/plus.svg"); label: "新建收纳格子"; clicked => {root.command("new");} }
+        }
+        if root.groups.length > 0 && root.sections.length == 0: Rectangle {
+            
+            Glyph { y: parent.height/2 - 60px; size: 34px; source: @image-url("../assets/icons/search.svg"); colorize: #9eabc2; }
+            Caption { y: parent.height/2 - 5px; text: root.only-stars && root.search == "" ? "还没有收藏，右键图标可添加收藏" : "没有符合条件的图标"; font-size: 15px; }
+            Action { y: parent.height/2 + 40px; width: 118px; label: root.total == 0 ? "显示空格子" : "查看全部"; selected: true; clicked => {if root.total == 0 && !root.show-empty {root.command("empty");} root.command("back");} }
+        }
+    }
+    footer := Rectangle {
+        x: root.margin; y: root.height - 48px; width: top.width; height: 40px;
+        
+        Caption {
+            x: 9px; width: parent.width/2 - 123px; font-size: 12px;
+            color: root.notice == "" ? Theme.text : Theme.accent;
+            text: root.notice != "" ? root.notice : root.hovered != "" ? root.hovered :
+                root.matching + " 个图标  ·  " + root.sections.length + " 个分组";
+        }
+        if root.pages > 1: Rectangle {
+            width: 190px;
+            Action { x: 0; icon: @image-url("../assets/icons/left.svg"); enabled: root.page > 0; clicked => { root.page -= 1; } }
+            Caption { text: (root.page + 1) + "   /   " + root.pages; font-weight: 600; }
+            Action { x: parent.width - self.width; icon: @image-url("../assets/icons/right.svg"); enabled: root.page + 1 < root.pages; clicked => { root.page += 1; } }
+        }
+        Caption { x: parent.width - 205px; text: "图标大小"; font-size: 12px; }
+        Action { x: parent.width - 144px; icon: @image-url("../assets/icons/minus.svg"); icon-size: 16px; enabled: root.scale > 0; clicked => {root.preference("scale",root.scale - 1);} }
+        for i in 4: Rectangle {
+            x: parent.width - 99px + i * 15px;
+            width: 10px; height: 6px; border-radius: 3px; background: root.scale >= i ? Theme.accent : Theme.line;
+            TouchArea { height: 24px; mouse-cursor: pointer; clicked => {root.preference("scale",i);} }
+        }
+        Action { x: parent.width - 35px; icon: @image-url("../assets/icons/plus.svg"); icon-size: 16px; enabled: root.scale < 3; clicked => {root.preference("scale",root.scale + 1);} }
+    }
+    if Drag.busy: Rectangle {
+        x: clamp(Drag.mx + 9px,0px,root.width - self.width); y: min(root.height - 38px,Drag.my + 12px);
+        width: 171px; height: 36px; background: Theme.accent; border-radius: Theme.small;
+        Caption { width: parent.width - 20px; text: Drag.label; color: Theme.on-accent; horizontal-alignment: center; }
+    }
+    if root.modal == 6 && !root.detached: Settings {
+        usage: root.usage;
+        custom-palette: root.custom-palette;
+        tab <=> root.settings-page; options: root.options; scale: root.scale;
+        data-path: root.data-path; auto-refresh: root.auto-refresh;
+        show-empty: root.show-empty; color-error: root.color-error;
+        close => {root.modal = 0;}
+        change-color(k,v) => {root.change-color(k,v);}
+        command(c) => {root.command(c);}
+        preference(k,v) => {root.preference(k,v);}
+    }
+    if root.modal > 0 && root.modal != 6 && !root.detached: Dialogs {
+        page <=> root.modal; groups: root.destinations; colors: root.colors; selected: root.selected;
+        draft <=> root.draft; tone <=> root.tone; badge <=> root.badge; edit-mapped: root.edit-mapped;
+        message: root.message;
+        command(op) => {root.command(op);}
+        assign(id) => {root.assign(id);}
+    }
+}

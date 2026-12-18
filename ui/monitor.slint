@@ -1,0 +1,32 @@
+import { Theme, Caption } from "controls.slint";
+
+export struct Usage { cpu: int, ram: int, memory: string }
+
+component Gauge inherits Rectangle {
+    in property <string> label;
+    in property <int> amount;
+    in property <string> detail;
+    in property <color> tint;
+    height: 35px;
+    Caption { x: 0; y: 0; height: 21px; text: root.label; color: Theme.text; font-weight: 600; }
+    Caption { x: 51px; y: 0; height: 21px; text: root.detail; color: Theme.muted; font-size: 12px; }
+    Caption { x: parent.width - 60px; width: 60px; y: 0; height: 21px; horizontal-alignment: right;
+        text: root.amount < 0 ? "—" : root.amount + "%"; color: Theme.ink; font-weight: 700; font-size: 15px; }
+    Rectangle {
+        y: 26px; height: 5px; border-radius: min(3px, Theme.small); background: Theme.line;
+        Rectangle {
+            x: 0; height: parent.height; width: parent.width * clamp(root.amount, 0, 100) / 100;
+            background: root.tint; border-radius: min(3px, Theme.small);
+            animate width { duration: 220ms; easing: ease-out; }
+        }
+    }
+}
+
+export component MonitorCard inherits Rectangle {
+    in property <Usage> usage;
+    background: Theme.surface; border-radius: Theme.corner;
+    Caption { x: 17px; y: 11px; height: 22px; text: "系统监控"; color: Theme.ink; font-weight: 700; font-size: 14px; }
+    Gauge { x: 17px; y: 42px; width: parent.width - 34px; label: "CPU"; amount: root.usage.cpu; tint: Theme.accent; }
+    Gauge { x: 17px; y: 86px; width: parent.width - 34px; label: "内存"; amount: root.usage.ram;
+        detail: root.usage.memory; tint: Theme.dark ? #58cbb3 : #078575; }
+}
