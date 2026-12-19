@@ -306,6 +306,9 @@ impl IDropTarget_Impl for FileSink_Impl {
                 .as_ref()
                 .is_some_and(|d| unsafe { d.QueryGetData(&format()) } == S_OK);
         self.accepts.set(supported);
+        if supported {
+            crate::scheduler::wake();
+        }
         let out = unsafe { result.as_mut() }.ok_or_else(|| Error::from_hresult(E_POINTER))?;
         *out = if supported && can_move(*out, keys) {
             DROPEFFECT_MOVE

@@ -1,5 +1,48 @@
 use super::*;
 
+type Revision = (i32, bool, i32);
+#[derive(Default)]
+pub(super) struct SyncState {
+    applied: Option<Revision>,
+    failed: Option<(Revision, Instant)>,
+}
+
+impl SyncState {
+    fn due(&self, revision: Revision, now: Instant) -> bool {
+        !self
+            .failed
+            .is_some_and(|(key, retry)| key == revision && now < retry)
+    }
+
+    fn finish(&mut self, revision: Revision, now: Instant, result: Outcome) -> Outcome {
+        if result.is_ok() {
+            self.applied = Some(revision);
+            self.failed = None;
+            return Ok(());
+        }
+        self.applied = None;
+        let repeated = self.failed.is_some_and(|(key, _)| key == revision);
+        self.failed = Some((revision, now + Duration::from_secs(1)));
+        if repeated { Ok(()) } else { result }
+    }
+}
+
+#[test]
+fn failed_sync_retries_without_marking_the_revision_complete() {
+    let mut state = SyncState::default();
+    let key = (3, true, 1);
+    let now = Instant::now();
+    state.finish(key, now, Ok(())).unwrap();
+    assert!(state.finish(key, now, Err("window".into())).is_err());
+    assert_eq!(state.applied, None);
+    assert!(!state.due(key, now));
+    assert!(state.due((3, false, 1), now));
+    assert!(state.due(key, now + Duration::from_secs(1)));
+    state.finish(key, now, Ok(())).unwrap();
+    assert_eq!(state.applied, Some(key));
+    assert!(state.failed.is_none());
+}
+
 pub(super) struct PendingWindow {
     ui: crate::BoxWindow,
     since: Instant,
@@ -22,16 +65,35 @@ impl Runtime {
             if !areas.is_empty() && areas != self.areas {
                 self.areas = areas;
                 self.boxes.clear();
+                for (_, pending) in self.pending.drain() {
+                    let _ = pending.ui.hide();
+                }
                 changed = true;
             }
             let n = self.boxes.len();
             self.boxes.retain(|b| b.layer.valid());
             changed |= n != self.boxes.len();
         }
-        if !changed && self.last_state == state && self.pending.is_empty() {
+        if changed {
+            self.sync_state = SyncState::default();
+        }
+        if !self.sync_state.due(state, Instant::now()) {
             return Ok(());
         }
-        self.last_state = state;
+        // A pending HWND alone does not require rebuilding all tabs or re-reading SQLite.
+        if self.sync_state.applied == Some(state)
+            && !self.pending.values().any(|p| {
+                p.since.elapsed() >= Duration::from_secs(3)
+                    || native::window_bounds(p.ui.window()).is_some()
+            })
+        {
+            return Ok(());
+        }
+        let result = self.reconcile(w, app, state);
+        self.sync_state.finish(state, Instant::now(), result)
+    }
+
+    fn reconcile(&mut self, w: &AppWindow, app: &Workspace, state: Revision) -> Outcome {
         let tabs = crate::tabs::Tabs::load(&app.db, app.cat.groups.iter().map(|g| g.id))?;
         let visible = |id: i64| {
             if id < 0 {
@@ -102,6 +164,7 @@ impl Runtime {
             }
         }
         for b in &self.boxes {
+            b.ui.set_backdrop(app.backdrop.image.clone());
             let pages: Vec<_> = tabs
                 .stack(b.id)
                 .into_iter()

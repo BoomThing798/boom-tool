@@ -273,11 +273,7 @@ mod win {
         }
 
         pub fn next(&self) -> Option<Action> {
-            self.0
-                .actions
-                .borrow_mut()
-                .pop_front()
-                .or_else(|| self.0.clicks.borrow_mut().poll(Instant::now()))
+            self.0.actions.borrow_mut().pop_front()
         }
 
         pub fn file_menu(
@@ -303,8 +299,8 @@ mod win {
             let mut tip = [0u16; 128];
             for (slot, ch) in tip.iter_mut().zip(
                 crate::i18n::choose(
-                    "Boom 桌面 · 单击显隐格子，双击显示桌面",
-                    "Boom Desktop · Click to toggle boxes, double-click to show desktop",
+                    "Boom 桌面 · 双击显示桌面，右键打开菜单",
+                    "Boom Desktop · Double-click to show desktop, right-click for menu",
                 )
                 .encode_utf16(),
             ) {
@@ -391,6 +387,7 @@ mod win {
         }
 
         fn context_menu(&self) -> Option<Action> {
+            self.clicks.replace(Clicks::default());
             let items: Vec<_> = COMMANDS
                 .iter()
                 .enumerate()
@@ -471,6 +468,7 @@ mod win {
             };
             if let Some(event) = event {
                 app.actions.borrow_mut().push_back(event);
+                crate::scheduler::wake();
             }
             return 0;
         }

@@ -440,6 +440,22 @@ mod native {
             })
         }
 
+        pub fn reveal_region(&self, (x, y, w, h): Bounds) -> Result<(), String> {
+            unsafe {
+                let region = windows_sys::Win32::Graphics::Gdi::CreateRectRgn(x, y, x + w, y + h);
+                if region.is_null() {
+                    return Err(error("创建格子可见区域"));
+                }
+                if SetWindowRgn(self.hwnd, region, 1) == 0 {
+                    DeleteObject(region);
+                    return Err(error("更新格子可见区域"));
+                }
+            }
+            // Invalidate the rounded-region cache so even radius zero can be restored.
+            self.region.set(Some((-1, -1, -1)));
+            Ok(())
+        }
+
         fn clip(&self, w: i32, h: i32, diameter: i32) -> Result<(), String> {
             let next = (diameter > 0).then_some((w, h, diameter));
             if self.region.get() == next {
@@ -582,6 +598,9 @@ mod unsupported {
         }
         pub fn set_rect(&self, _: i32, _: i32, _: i32, _: i32, _: i32) -> Result<(), String> {
             Err("仅 Windows 支持桌面分组".into())
+        }
+        pub fn reveal_region(&self, _: (i32, i32, i32, i32)) -> Result<(), String> {
+            Ok(())
         }
         pub fn raise(&self) {}
         pub fn set_opacity(&self, _: i32) {}

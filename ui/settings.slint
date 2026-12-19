@@ -8,7 +8,7 @@ export struct Preferences {
     mode: int, bg-hex: string, ink-hex: string, accent-hex: string,
     login: bool, manage: bool, restore-on-exit: bool, interval: int,
     opacity: int, title-icon: bool, counts: bool, text-size: int,
-    extensions: bool, snap: bool, hover-expand: bool, monitor: bool, todo: bool, todo-default: int, language: int, auto-update: bool,
+    extensions: bool, snap: bool, edge-hide: bool, backdrop: int, hover-expand: bool, monitor: bool, todo: bool, todo-default: int, language: int, auto-update: bool,
 }
 
 component Choice inherits Rectangle {
@@ -154,28 +154,33 @@ export component Settings inherits Rectangle {
                 }
             }
             if root.tab == 1: Rectangle {
-                Setting { y: 0px; title: @tr("settings" => "界面与格子圆角"); hint: @tr("settings" => "调到 0 即为直角");
+                Setting { height: 56px; y: 0px; title: @tr("settings" => "界面与格子圆角"); hint: @tr("settings" => "调到 0 即为直角");
                     Choice { x: 168px; width: 116px; items: [@tr("settings" => "直角"),@tr("settings" => "圆角")]; current: Theme.radius == 0 ? 0 : 1;
                         select(v) => {root.preference("radius", v == 0 ? 0 : 12);} }
                     Adjust { x: parent.width - self.width; width: 223px; low: 0; high: 24; unit: " px"; value: Theme.radius;
                         picked(v) => {root.preference("radius",v);} }
                 }
-                Setting { y: 64px; title: @tr("settings" => "界面风格"); hint: @tr("settings" => "管理窗口和桌面格子同步切换");
+                Setting { height: 56px; y: 56px; title: @tr("settings" => "界面风格"); hint: @tr("settings" => "管理窗口和桌面格子同步切换");
                     Choice { x: parent.width - self.width; width: 313px; items: [@tr("settings" => "跟随系统"),@tr("settings" => "浅色"),@tr("settings" => "深色"),@tr("settings" => "自定义")]; current: root.options.mode;
                         select(v) => {root.preference("mode",v); if v == 3 {root.tab = 2;}} }
                 }
-                Setting { y: 128px; title: @tr("settings" => "格子不透明度"); hint: @tr("settings" => "影响所有桌面格子的背景和图标");
+                Setting { height: 56px; y: 112px; title: @tr("settings" => "格子不透明度"); hint: @tr("settings" => "影响所有桌面格子的背景和图标");
                     Adjust { x: parent.width - self.width; width: 234px; low: 60; high: 100; step: 5; unit: "%"; value: root.options.opacity;
                         picked(v) => {root.preference("opacity",v);} }
                 }
-                Setting { y: 192px; title: @tr("settings" => "图标文字大小"); hint: @tr("settings" => "单独调整图标下方和列表中的文字");
+                Setting { height: 56px; y: 168px; title: @tr("settings" => "图标文字大小"); hint: @tr("settings" => "单独调整图标下方和列表中的文字");
                     Adjust { x: parent.width - self.width; width: 234px; low: 11; high: 16; unit: " px"; value: root.options.text-size;
                         picked(v) => {root.preference("text-size",v);} }
                 }
-                Toggle { y: 256px; title: @tr("settings" => "标题图标"); hint: @tr("settings" => "在格子名称前显示彩色图标"); checked: root.options.title-icon;
+                Toggle { height: 56px; y: 224px; title: @tr("settings" => "标题图标"); hint: @tr("settings" => "在格子名称前显示彩色图标"); checked: root.options.title-icon;
                     toggled => {root.preference("title-icon",self.checked ? 0 : 1);} }
-                Toggle { y: 320px; title: @tr("settings" => "项目数量"); hint: @tr("settings" => "在标题旁显示格子里的项目数"); checked: root.options.counts;
+                Toggle { height: 56px; y: 280px; title: @tr("settings" => "项目数量"); hint: @tr("settings" => "在标题旁显示格子里的项目数"); checked: root.options.counts;
                     toggled => {root.preference("counts",self.checked ? 0 : 1);} }
+                Setting { y: 336px; height: 56px; title: @tr("settings" => "格子背景"); hint: @tr("settings" => "毛玻璃使用模糊壁纸");
+                    Choice { x: parent.width - self.width; width: 318px; current: root.options.backdrop;
+                        items: [@tr("settings" => "主题色"),@tr("settings" => "毛玻璃"),@tr("settings" => "图片…"),@tr("settings" => "模糊图片…")];
+                        select(v) => {root.preference("backdrop",v);} }
+                }
             }
             if root.tab == 2: ColorEditor {
                 preview: root.custom-palette;
@@ -193,6 +198,8 @@ export component Settings inherits Rectangle {
                     toggled => {root.preference("snap",self.checked ? 0 : 1);} }
                 Toggle { y: 256px; title: @tr("settings" => "悬停展开"); hint: @tr("settings" => "鼠标停留在已收起的格子上时自动展开"); checked: root.options.hover-expand;
                     toggled => {root.preference("hover-expand",self.checked ? 0 : 1);} }
+                Toggle { y: 320px; title: @tr("settings" => "贴边自动收起"); hint: @tr("settings" => "移开鼠标后隐藏，悬停在边缘展开"); checked: root.options.edge-hide;
+                    toggled => {root.preference("edge-hide",self.checked ? 0 : 1);} }
             }
             if root.tab == 4: Rectangle {
                 PluginCenter { x:0;y:0;height:285px;plugins:root.plugins;status:root.plugin-status;command(cmd)=>{root.command("plugin/"+cmd);} }

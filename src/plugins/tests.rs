@@ -77,7 +77,7 @@ fn rejects_unsupported_api_invalid_access_and_oversized_input() {
 fn damaged_plugin_registry_does_not_block_launch() {
     let dir = tempfile::tempdir().unwrap();
     let db = Storage::open(dir.path()).unwrap();
-    db.set(KEY, "{bad").unwrap();
+    db.set(store::KEY, "{bad").unwrap();
     let host = Plugins::open(&db).unwrap();
     assert_eq!(host.loaded.len(), 0);
     assert_eq!(

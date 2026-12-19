@@ -220,6 +220,15 @@ impl Runtime {
                     }
                 }
                 if phase != 2 {
+                    if b.ui.get_drag_index() != item {
+                        b.ui.set_drag_origin(
+                            b.ui.get_group()
+                                .entries
+                                .iter()
+                                .position(|id| id == item)
+                                .map_or(-1, |i| i as i32),
+                        );
+                    }
                     b.ui.set_drag_index(item);
                     return Ok(());
                 }

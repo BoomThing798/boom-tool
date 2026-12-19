@@ -31,6 +31,16 @@ impl Workspace {
         {
             return Ok(());
         }
+        if shell::broken_link(&e.path) {
+            return Err(format!(
+                "{}\n{}",
+                crate::i18n::choose(
+                    "快捷方式的本地目标已不存在。原快捷方式已保留，可右键查看属性。",
+                    "Local target missing. The shortcut was kept. Right-click to inspect properties."
+                ),
+                e.path.display()
+            ));
+        }
         self.last_open = Some((i, Instant::now()));
         shell::open(&e.path)
     }
@@ -280,7 +290,20 @@ impl Workspace {
                 self.render(w);
             }
             _ => {
+                if key == "backdrop" && value >= 2 {
+                    let Some(path) = rfd::FileDialog::new()
+                        .add_filter("Image", &["jpg", "jpeg", "png", "webp", "bmp"])
+                        .pick_file()
+                    else {
+                        return Ok(());
+                    };
+                    self.db
+                        .set("backdrop.file", path.to_str().ok_or("Invalid image path")?)?;
+                }
                 preferences::change(&self.db, w, key, value)?;
+                if key == "backdrop" {
+                    self.backdrop.request(w, &self.db)?;
+                }
                 if key == "language" {
                     self.plugins.sync(w);
                 }
@@ -317,7 +340,7 @@ impl Workspace {
             }
             "desktop" => w.set_boxes_visible(!w.get_boxes_visible()),
             "map" => self.map(w)?,
-            "refresh" => self.refresh(w, true)?,
+            "refresh" => self.manual_refresh(w)?,
             "data" => shell::open(&self.data)?,
             "directory" => {
                 if let Some(id) = self.editing {

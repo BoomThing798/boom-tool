@@ -33,6 +33,7 @@ fn board(badge: crate::Badge, group: &Group, ids: Vec<usize>, pinned: bool) -> P
 }
 
 pub struct Workspace {
+    pub backdrop: crate::backdrop::Backdrop,
     pub plugins: crate::plugins::Plugins,
     pub data: PathBuf,
     pub db: Rc<Storage>,
@@ -54,7 +55,15 @@ pub struct Workspace {
 impl Workspace {
     pub fn new(w: &AppWindow, data: PathBuf) -> Result<Self, String> {
         let db = Rc::new(Storage::open(&data)?);
-        let recovery = session::enter(&db);
+        let snapshot = db.start_session();
+        let recovery = session::enter(&db).and_then(|_| {
+            snapshot.map(|_| ()).map_err(|e| {
+                format!(
+                    "{} {e}",
+                    crate::i18n::choose("数据库自动备份失败", "Database backup failed")
+                )
+            })
+        });
         let mut cat = Catalog::load(&db, vec![])?;
         (cat.entries, cat.mapped) = sources::entries(&db, &cat.groups)?;
         let mut badges = std::collections::HashMap::new();
@@ -78,6 +87,7 @@ impl Workspace {
         let mut plugins = crate::plugins::Plugins::open(&db)?;
         plugins.sync(w);
         let mut app = Self {
+            backdrop: Default::default(),
             plugins,
             db,
             data,
@@ -95,7 +105,8 @@ impl Workspace {
             next_scan: now + preferences::period(&w.get_options()),
             notice_until: now,
         };
-        app.reload_icons(w, &[]);
+        app.backdrop.request(w, &app.db)?;
+        app.reload_icons(w, &[], false);
         Ok(app)
     }
 
@@ -104,7 +115,12 @@ impl Workspace {
         self.notice_until = Instant::now() + Duration::from_secs(4);
     }
 
-    fn reload_icons(&mut self, w: &AppWindow, previous: &[crate::desktop::Entry]) {
+    fn reload_icons(
+        &mut self,
+        w: &AppWindow,
+        previous: &[crate::desktop::Entry],
+        check_links: bool,
+    ) {
         let cached = previous
             .iter()
             .enumerate()
@@ -150,7 +166,7 @@ impl Workspace {
                 .collect::<Vec<_>>(),
         );
         self.loader.request(&self.cat.entries, |e| {
-            !cached.contains_key(&(&e.path, e.modified, e.folder))
+            (check_links && e.shortcut) || !cached.contains_key(&(&e.path, e.modified, e.folder))
         });
         self.render(w);
     }
@@ -195,11 +211,21 @@ impl Workspace {
             .entries
             .sort_by_cached_key(|e| (e.name.to_lowercase(), e.path.clone()));
         self.next_scan = Instant::now() + preferences::period(&w.get_options());
-        self.reload_icons(w, &previous);
+        self.reload_icons(w, &previous, false);
         Ok(())
     }
 
+    /// Keep the current image visible while refreshing shortcut targets. A file move also
+    /// requests a catalog refresh, but should not cause every Shell icon to be decoded again.
+    pub fn manual_refresh(&mut self, w: &AppWindow) -> Outcome {
+        self.scan(w, true, true)
+    }
+
     pub fn refresh(&mut self, w: &AppWindow, force: bool) -> Outcome {
+        self.scan(w, force, false)
+    }
+
+    fn scan(&mut self, w: &AppWindow, force: bool, check_links: bool) -> Outcome {
         self.next_scan = Instant::now() + preferences::period(&w.get_options());
         let (entries, mappings) = sources::entries(&self.db, &self.cat.groups)?;
         let old = &self.cat.entries;
@@ -224,7 +250,7 @@ impl Workspace {
             }
             let previous = std::mem::replace(&mut self.cat.entries, entries);
             self.cat.mapped = mappings;
-            self.reload_icons(w, &previous);
+            self.reload_icons(w, &previous, check_links);
             if force {
                 self.notify(
                     w,
@@ -346,6 +372,7 @@ impl Workspace {
     }
 
     pub fn tick(&mut self, w: &AppWindow) -> Outcome {
+        self.backdrop.poll(w)?;
         for _ in 0..24 {
             let Some((id, image)) = self.loader.next() else {
                 break;

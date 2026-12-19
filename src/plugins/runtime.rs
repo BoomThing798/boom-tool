@@ -2,12 +2,40 @@ use super::*;
 use crate::{widgets::Widget, workspace::Workspace};
 use std::time::Duration;
 impl Plugins {
-    pub fn tick(&mut self, w: &AppWindow, boxes: &[Widget]) {
+    pub fn reminder_window(&self) -> Option<&crate::ReminderWindow> {
+        self.reminders.window.as_ref()
+    }
+    pub fn tick(&mut self, w: &AppWindow, db: &Storage, boxes: &[Widget]) -> Outcome {
         self.poll(w);
-        let draw = Instant::now() >= self.next;
-        if draw {
-            self.next = Instant::now() + Duration::from_secs(1);
+        if self.meter.sample(w)
+            && let Some(b) = boxes.iter().find(|b| b.id == crate::monitor::ID)
+        {
+            b.ui.set_usage(w.get_usage());
         }
+        let reminders = self.reminders.tick(
+            w,
+            db,
+            boxes
+                .iter()
+                .find(|b| b.id == crate::todo::ID)
+                .map(|b| &b.ui),
+        );
+
+        if self.loaded.get("clipboard").is_some_and(|l| l.enabled)
+            && let Some(b) = boxes.iter().find(|b| b.id == CLIP)
+        {
+            self.clipboard
+                .tick(&b.ui, b.ui.get_clip_limit().clamp(1, 100) as usize);
+        }
+        let now = Instant::now();
+        if now >= self.next {
+            self.next = now + Duration::from_secs(1);
+            self.render_panels(w, boxes);
+        }
+        reminders
+    }
+
+    fn render_panels(&self, w: &AppWindow, boxes: &[Widget]) {
         for b in boxes.iter().filter(|b| b.id < 0) {
             let Some(l) = self
                 .loaded
@@ -16,11 +44,7 @@ impl Plugins {
             else {
                 continue;
             };
-            if b.id == CLIP {
-                self.clipboard
-                    .tick(&b.ui, b.ui.get_clip_limit().clamp(1, 100) as usize);
-            }
-            if !draw || b.id == -2 {
+            if b.id == crate::todo::ID {
                 continue;
             }
             let mut input = Input {

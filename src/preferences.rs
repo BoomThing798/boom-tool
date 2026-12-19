@@ -149,6 +149,8 @@ fn load(db: &Storage) -> Result<Preferences, String> {
         text_size: pref(db, "text-size", 12, 16)?.max(11),
         extensions: flag("extensions", 1)?,
         snap: flag("snap", 1)?,
+        edge_hide: flag("edge-hide", 0)?,
+        backdrop: pref(db, "backdrop", 0, 3)?,
         hover_expand: flag("hover-expand", 0)?,
         bg_hex: hex(0, "bg")?,
         ink_hex: hex(1, "ink")?,
@@ -169,7 +171,7 @@ pub fn init(db: &Storage, w: &AppWindow) -> Result<(), String> {
 
 fn range(key: &str) -> Option<(i32, i32)> {
     match key {
-        "mode" | "interval" => Some((0, 3)),
+        "mode" | "backdrop" | "interval" => Some((0, 3)),
         "todo-default" => Some((0, 5)),
         "radius" => Some((0, 24)),
         "text-size" => Some((11, 16)),
@@ -184,6 +186,7 @@ fn range(key: &str) -> Option<(i32, i32)> {
         | "counts"
         | "extensions"
         | "snap"
+        | "edge-hide"
         | "hover-expand" => Some((0, 1)),
         _ => None,
     }

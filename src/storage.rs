@@ -1,4 +1,5 @@
 //! 桌面格子的设置与移动日志。数据库迁移及日志操作不访问任何被整理的文件。
+mod snapshots;
 mod todos;
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 use std::{

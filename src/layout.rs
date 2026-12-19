@@ -52,7 +52,7 @@ fn edges((x, y, w, h): Rect) -> (i64, i64, i64, i64) {
 }
 
 /// 优先取相交面积最大的工作区，其次取最近的。
-fn work_area(rect: Rect, areas: &[Rect]) -> Option<Rect> {
+pub(crate) fn work_area(rect: Rect, areas: &[Rect]) -> Option<Rect> {
     let (left, top, right, bottom) = edges(rect);
     areas
         .iter()
@@ -246,6 +246,21 @@ pub fn saved_list(db: &Storage, id: i64) -> Result<bool, String> {
         .is_some_and(|s| s[2] == 1))
 }
 
+// Preserve screen affinity and relative travel, so a right-aligned box stays right-aligned.
+fn adapt(old: Rect, new: Rect, rect: Rect) -> Rect {
+    let axis = |a: i32, b: i32, p: i32, len: i32, from: i32, to: i32| {
+        let span = (from - len).max(1);
+        let pos = (p as i64 - a as i64).clamp(0, span as i64);
+        b.saturating_add(((pos * (to - len).max(0) as i64 + span as i64 / 2) / span as i64) as i32)
+    };
+    (
+        axis(old.0, new.0, rect.0, rect.2, old.2, new.2),
+        axis(old.1, new.1, rect.1, rect.3, old.3, new.3),
+        rect.2.min(new.2),
+        rect.3.min(new.3),
+    )
+}
+
 pub fn load(db: &Storage, id: i64, areas: &[Rect], fallback: Layout) -> Result<Layout, String> {
     let mut value = fallback;
     value.opacity = crate::catalog::pref(db, "opacity", fallback.opacity, 100)?.max(60);
@@ -257,6 +272,21 @@ pub fn load(db: &Storage, id: i64, areas: &[Rect], fallback: Layout) -> Result<L
         && h > 0
     {
         value.area = (x, y, w, h);
+    } else if let Some([ax, ay, aw, ah, x, y, w, h]) = db
+        .get(&format!("grid.{id}.anchor"))?
+        .as_deref()
+        .and_then(numbers)
+        && aw > 0
+        && ah > 0
+        && w > 0
+        && h > 0
+        && let Some(&new) = areas.iter().find(|a| a.0 == ax && a.1 == ay).or_else(|| {
+            areas
+                .iter()
+                .find(|a| ax < 0 && a.0 < 0 && a.1 == ay && a.0 + a.2 == ax + aw)
+        })
+    {
+        value.area = adapt((ax, ay, aw, ah), new, (x, y, w, h));
     }
     value.area = fit(value.area, areas);
     if let Some([folded, dark, list, locked, opacity]) = db
@@ -297,8 +327,17 @@ pub fn save(db: &Storage, id: i64, areas: &[Rect], layout: Layout) -> Result<(),
         layout.locked as u8,
         layout.opacity.clamp(0, 100)
     );
-    db.set(&position_key(id, areas), &format!("{x},{y},{w},{h}"))?;
-    db.set(&format!("grid.{id}.style"), &style)
+    let mut keys = vec![
+        (position_key(id, areas), format!("{x},{y},{w},{h}")),
+        (format!("grid.{id}.style"), style),
+    ];
+    if let Some((ax, ay, aw, ah)) = work_area(layout.area, areas) {
+        keys.push((
+            format!("grid.{id}.anchor"),
+            format!("{ax},{ay},{aw},{ah},{x},{y},{w},{h}"),
+        ));
+    }
+    db.set_many(&keys)
 }
 
 /// 只更新每个格子保存的不透明度，保持布局、锁定与单格主题。
@@ -459,6 +498,21 @@ mod tests {
         assert_eq!(read(second + 1).opacity, 85);
     }
 
+    #[test]
+    fn resolution_change_preserves_right_edge_and_original_layout() {
+        let tmp = tempfile::tempdir().unwrap();
+        let db = Storage::open(tmp.path()).unwrap();
+        let mut l = default_layout(0, PRIMARY, 1.);
+        l.area = (1520, 780, 400, 300);
+        save(&db, 8, &[(0, 0, 1920, 1080)], l).unwrap();
+        let scaled = load(&db, 8, &[(0, 0, 1280, 720)], l).unwrap();
+        assert_eq!(scaled.area, (880, 420, 400, 300));
+        save(&db, 8, &[(0, 0, 1280, 720)], scaled).unwrap();
+        assert_eq!(
+            load(&db, 8, &[(0, 0, 1920, 1080)], scaled).unwrap().area,
+            l.area
+        );
+    }
     #[test]
     fn position_is_per_display_combination_while_preferences_are_shared() {
         let dir = tempfile::tempdir().unwrap();

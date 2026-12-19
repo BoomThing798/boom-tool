@@ -7,7 +7,7 @@ use package::{Input, Package};
 use rhai::{AST, Engine};
 use std::{collections::BTreeMap, sync::mpsc, time::Instant};
 
-const KEY: &str = "plugins.installed.v1";
+mod store;
 pub const CLIP: i64 = -3;
 struct Loaded {
     package: Package,
@@ -21,45 +21,20 @@ pub struct Plugins {
     available: Vec<Package>,
     checking: Option<mpsc::Receiver<Result<Vec<u8>, ()>>>,
     next: Instant,
+    meter: crate::monitor::Meter,
+    reminders: crate::todo::Reminders,
     clipboard: crate::clipboard::History,
-}
-fn flag(id: &str) -> String {
-    match id {
-        "monitor" | "todo" => id.into(),
-        _ => format!("plugins.enabled.{id}"),
-    }
 }
 impl Plugins {
     pub fn open(db: &Storage) -> Result<Self, String> {
         let engine = package::engine();
         let available = package::catalog(package::BUNDLED, &engine)?;
-        let installed = match db.get(KEY)? {
-            Some(s) => match serde_json::from_str::<Vec<Package>>(&s) {
-                Ok(packages) => packages,
-                Err(_) => {
-                    // Keep the original for recovery without blocking the desktop.
-                    db.set_many(&[("plugins.recovery.v1", s.as_str()), (KEY, "[]")])?;
-                    vec![]
-                }
-            },
-            None => {
-                let initial: Vec<_> = available
-                    .iter()
-                    .filter(|p| matches!(p.slot(), -1 | -2))
-                    .cloned()
-                    .collect();
-                db.set(
-                    KEY,
-                    &serde_json::to_string(&initial).map_err(|e| e.to_string())?,
-                )?;
-                initial
-            }
-        };
+        let installed = store::load(db, &available)?;
         let mut loaded = BTreeMap::new();
         for package in installed {
-            let enabled = db.get(&flag(&package.id))?.as_deref() == Some("1");
+            let enabled = store::enabled(db, &package.id)?;
             let Ok(ast) = package.compile(&engine) else {
-                db.set("plugins.recovery.v1", &db.get(KEY)?.unwrap_or_default())?;
+                store::backup(db)?;
                 continue;
             };
             loaded.insert(
@@ -78,6 +53,8 @@ impl Plugins {
             available,
             checking: None,
             next: Instant::now(),
+            meter: Default::default(),
+            reminders: Default::default(),
             clipboard: Default::default(),
         })
     }
@@ -111,14 +88,7 @@ impl Plugins {
             .chain(replacement.iter())
             .map(|l| &l.package)
             .collect();
-        let encoded = serde_json::to_string(&packages).map_err(|e| e.to_string())?;
-        if packages.len() > 32 || encoded.len() > package::LIMIT {
-            return Err("Plugin limit reached".into());
-        }
-        db.set_many(&[
-            (KEY.to_string(), encoded),
-            (flag(id), if enabled { "1" } else { "0" }.into()),
-        ])?;
+        store::commit(db, &packages, id, enabled)?;
         if let Some(plugin) = replacement {
             self.loaded.insert(id.into(), plugin);
         } else {
@@ -141,7 +111,7 @@ impl Plugins {
             .values_mut()
             .find(|l| l.package.slot() as i64 == slot)
             .ok_or("Plugin not installed")?;
-        db.set(&flag(&l.package.id), if on { "1" } else { "0" })?;
+        store::toggle(db, &l.package.id, on)?;
         l.enabled = on;
         self.next = Instant::now();
         Ok(())

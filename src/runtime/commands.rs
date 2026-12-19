@@ -426,7 +426,11 @@ impl Runtime {
                 b.layout.area = above;
             }
         }
-        b.apply()?;
+        if matches!(cmd, "fold" | "expand-hover") {
+            b.transition()?;
+        } else {
+            b.apply()?;
+        }
         b.save(&app.db, &self.areas)?;
         if w.get_options().snap && matches!(cmd, "fold" | "expand-hover") {
             self.space_boxes(app, None)?;

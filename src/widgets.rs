@@ -15,6 +15,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod motion;
 pub type Queue = Rc<RefCell<VecDeque<Event>>>;
 pub type Point = (i32, i32);
 pub enum Event {
@@ -28,6 +29,65 @@ pub enum Event {
     },
 }
 
+fn motion(event: &Event) -> Option<(i64, i32, i32)> {
+    match event {
+        Event::Pointer {
+            group,
+            kind: kind @ (0 | 1),
+            phase: 1,
+            item,
+            ..
+        } => Some((*group, *kind, *item)),
+        _ => None,
+    }
+}
+
+fn enqueue(queue: &Queue, event: Event) {
+    crate::scheduler::wake();
+    let mut events = queue.borrow_mut();
+    // Move and resize use absolute coordinates. Icon and tab drags need intermediate hits.
+    if let Some(key) = motion(&event)
+        && events.back().and_then(motion) == Some(key)
+    {
+        events.pop_back();
+    }
+    events.push_back(event);
+}
+
+#[test]
+fn only_consecutive_motion_on_the_same_edge_is_coalesced() {
+    let q = Queue::default();
+    for (kind, phase, item, x) in [
+        (1, 0, 0, 0),
+        (1, 1, 0, 1),
+        (1, 1, 0, 2),
+        (1, 1, 1, 3),
+        (1, 2, 1, 4),
+        (2, 1, 0, 5),
+        (2, 1, 0, 6),
+    ] {
+        enqueue(
+            &q,
+            Event::Pointer {
+                group: 1,
+                kind,
+                phase,
+                item,
+                point: (x, 0),
+            },
+        );
+    }
+    let points = q
+        .borrow()
+        .iter()
+        .filter_map(|e| match e {
+            Event::Pointer { point, .. } => Some(point.0),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(points, [0, 2, 3, 4, 5, 6]);
+}
+
 pub struct Widget {
     pub id: i64,
     pub host: i64,
@@ -36,6 +96,7 @@ pub struct Widget {
     pub layer: Layer,
     pub ui: BoxWindow,
     pub layout: Layout,
+    motion: motion::Motion,
     toast_until: Instant,
     global_opacity: i32,
 }
@@ -44,6 +105,7 @@ impl Widget {
     pub fn prepare(g: &Partition, manager: &AppWindow) -> Result<BoxWindow, String> {
         native::with_desktop_dpi(|| -> Result<_, slint::PlatformError> {
             let ui = crate::window_paint::desktop(BoxWindow::new)?;
+            crate::window_paint::watch(ui.window());
             ui.on_arrange(crate::tabs::arrange);
             ui.set_group(g.clone());
             ui.set_icons(manager.get_icons());
@@ -105,6 +167,7 @@ impl Widget {
             layout,
             host,
             target: None,
+            motion: Default::default(),
             toast_until: Instant::now(),
             global_opacity: manager.get_options().opacity,
         };
@@ -146,8 +209,7 @@ impl Widget {
         }
         let q = queue.clone();
         self.ui.on_action(move |cmd, item| {
-            q.borrow_mut()
-                .push_back(Event::Action(id, cmd.to_string(), item));
+            enqueue(&q, Event::Action(id, cmd.to_string(), item));
         });
         let q = queue.clone();
         let weak = self.ui.as_weak();
@@ -176,24 +238,29 @@ impl Widget {
                     ui.set_native_preview(false);
                 }
             }
-            q.borrow_mut().push_back(Event::Pointer {
-                group: id,
-                kind,
-                phase,
-                item,
-                point,
-            });
+            enqueue(
+                &q,
+                Event::Pointer {
+                    group: id,
+                    kind,
+                    phase,
+                    item,
+                    point,
+                },
+            );
         });
         let q = queue.clone();
         self.ui.window().on_close_requested(move || {
-            q.borrow_mut()
-                .push_back(Event::Action(id, "hide".into(), -1));
+            enqueue(&q, Event::Action(id, "hide".into(), -1));
             CloseRequestResponse::KeepWindowShown
         });
         Ok(())
     }
 
     pub fn set_tabs(&self, pages: Vec<Partition>) {
+        if pages.len() != self.ui.get_tabs().row_count() {
+            self.ui.set_settled(false);
+        }
         let widths: Vec<_> = pages
             .iter()
             .map(|tab| {
@@ -260,6 +327,9 @@ impl Widget {
     }
 
     pub fn apply(&self) -> Outcome {
+        self.motion.fold.set(None);
+        self.motion.outside.set(None);
+        self.ui.set_edge(0);
         let (x, y, width, height) = self.visible_rect();
         self.ui.set_folded(self.layout.folded);
         self.ui.set_locked(self.layout.locked);
@@ -267,7 +337,7 @@ impl Widget {
         self.layer.set_opacity(self.layout.opacity);
         self.layer
             .set_rect(x, y, width, height, self.ui.get_radius())?;
-        self.ui.window().request_redraw();
+        crate::window_paint::redraw(self.ui.window());
         Ok(())
     }
 
@@ -365,7 +435,7 @@ pub fn over(widgets: &[Widget], (x, y): Point, origin: i64) -> Option<i64> {
     widgets
         .iter()
         .rev()
-        .filter(|b| b.id != origin && !b.ui.get_mapped())
+        .filter(|b| b.id != origin && b.ui.get_edge() == 0 && !b.ui.get_mapped())
         .find_map(|b| {
             let (a, bottom, w, h) = b.layer.rect();
             (x >= a && x < a + w && y >= bottom && y < bottom + h).then_some(b.id)

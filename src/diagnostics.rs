@@ -35,13 +35,13 @@ impl Check {
         welcome: Option<&WelcomeWindow>,
         tool: Option<&crate::ToolWindow>,
     ) {
-        if self.phase >= 41
+        if self.phase >= 42
             || self.start.elapsed()
                 < Duration::from_millis(
                     [
                         900, 950, 1100, 400, 450, 450, 600, 900, 500, 500, 500, 500, 500, 500, 500,
                         500, 600, 600, 1600, 600, 450, 450, 450, 650, 650, 450, 650, 350, 950, 450,
-                        450, 450, 700, 400, 700, 500, 750, 750, 900, 1400, 650,
+                        450, 450, 700, 400, 700, 500, 750, 750, 900, 1400, 650, 1300,
                     ][self.phase],
                 )
         {
@@ -435,7 +435,7 @@ impl Check {
             w.window().is_visible(),
             app.cat.entries.len()
         );
-        if (32..=40).contains(&self.phase) {
+        if (32..=41).contains(&self.phase) {
             match self.phase {
                 32 => {
                     Self::check_manager_frame(w, &mut file)?;
@@ -545,8 +545,30 @@ impl Check {
                     file,
                     "plugin install, activation, render, search and unload verified"
                 );
+                let path = app.data.join("test-wallpaper.png");
+                image::RgbaImage::from_pixel(400, 240, image::Rgba([12, 72, 189, 255]))
+                    .save(&path)
+                    .map_err(|e| e.to_string())?;
+                app.db.set("backdrop.file", path.to_str().unwrap())?;
+                crate::preferences::change(&app.db, w, "backdrop", 3)?;
+                app.backdrop.request(w, &app.db)?;
             }
-            if self.phase != 40 {
+            if self.phase == 41 {
+                let b = r
+                    .boxes
+                    .iter()
+                    .find(|b| b.id > 0)
+                    .ok_or("No box for edge test")?;
+                if b.ui.get_backdrop().size().width != 320 {
+                    return Err("Blurred background not applied".into());
+                }
+                b.check_edge()?;
+                let _ = writeln!(
+                    file,
+                    "blurred background, edge hide and hover reveal verified"
+                );
+            }
+            if self.phase != 41 {
                 return Ok(());
             }
         }
@@ -1362,7 +1384,7 @@ impl Check {
                             return Ok(());
                         }
                         27 => {
-                            if r.reminders.window.is_some() || w.get_options().todo {
+                            if app.plugins.reminder_window().is_some() || w.get_options().todo {
                                 return Err("关闭待办时不应提醒".into());
                             }
                             app.preference(w, "todo", 1)?;
@@ -1375,7 +1397,7 @@ impl Check {
                                 .iter()
                                 .find(|b| b.id == crate::todo::ID)
                                 .ok_or("待办组件未显示")?;
-                            let alarm = r.reminders.window.as_ref().ok_or("已启用但未提醒")?;
+                            let alarm = app.plugins.reminder_window().ok_or("已启用但未提醒")?;
                             if panel.ui.get_todos().row_count() != 3
                                 || panel.target.is_some()
                                 || alarm.get_event().title != "确认周会安排"
@@ -1399,7 +1421,9 @@ impl Check {
                             return Ok(());
                         }
                         29 => {
-                            if r.reminders.window.is_some() || app.db.next_todo()?.is_some() {
+                            if app.plugins.reminder_window().is_some()
+                                || app.db.next_todo()?.is_some()
+                            {
                                 return Err("延后提醒失败".into());
                             }
                             let ui = &r.boxes.iter().find(|b| b.id == crate::todo::ID).unwrap().ui;
@@ -1489,7 +1513,7 @@ impl Check {
                             return Ok(());
                         }
                         31 => {
-                            if r.reminders.window.is_some()
+                            if app.plugins.reminder_window().is_some()
                                 || w.get_options().todo
                                 || r.boxes.len() != 2
                                 || app.db.todos(0, "")?.len() != 3

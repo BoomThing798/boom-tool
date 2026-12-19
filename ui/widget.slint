@@ -149,6 +149,10 @@ export component BoxWindow inherits Window {
     private property <color> ink: Theme.ink;
     private property <length> icon-size: 30px + scale * 6px;
     in property <bool> native-preview;
+    in property <image> backdrop;
+    in property <int> drag-origin: -1;
+    in property <bool> settled: false;
+    in property <int> edge: 0;
     in property <int> drag-index: -1;
     in property <length> drag-x;
     in property <length> drag-y;
@@ -192,7 +196,7 @@ export component BoxWindow inherits Window {
     private property <length> natural: shown-list ? max(32px,text-size * 1px + 17px) : icon-size + 14px + text-size * 2.8px;
     // 网格行高只由内容决定。剩余空间显示下一行，拖放和滚动共用这一行距。
     private property <length> step: shown-list ? max(natural,grid-height / max(1,floor(grid-height / natural))) : natural;
-    private property <length> full: max(grid-height,ceil(shown.entries.length/cols)*step);
+    private property <length> full: max(grid-height,ceil((shown.entries.length + (previewing && !shown.mapped ? 1 : 0))/cols)*step);
     private property <length> cell: (grid-width - (full > grid-height ? 16px : 5px)) / cols;
     private property <float> row-pos: max(0,(drag-y - 43px - scroll-y)/step);
     out property <int> drop-slot: drag-y < 43px ? 0 : min(shown.entries.length,
@@ -263,6 +267,12 @@ export component BoxWindow inherits Window {
     Rectangle {
         visible: root.group.id > 0;
         background: root.highlight ? Theme.tint : Theme.surface;
+        opacity: root.settled ? 1 : 0.48;
+        animate opacity { duration: 160ms; easing: ease-out; }
+        if root.backdrop.width > 0: Image {
+            width: 100%; height: 100%; source: root.backdrop;
+            image-fit: cover; opacity: root.highlight ? 0.12 : 0.35;
+        }
         border-radius: min(Theme.corner, self.height / 2);
         clip: true;
         head := Rectangle {
@@ -366,8 +376,12 @@ export component BoxWindow inherits Window {
                     pointer-event(e) => {if e.kind == PointerEventKind.down && e.button == PointerEventButton.right {root.action("menu",-1);}}
                 }
                 for id[i] in root.group.entries: EntryCell {
-                    concealed: root.previewing;
-                    x: mod(i,canvas.columns)*canvas.pitch + 1px; y: floor(i/canvas.columns)*canvas.stride;
+                    concealed: root.previewing || root.drag-index == id;
+                    private property <int> place: root.drag-index < 0 || root.previewing || root.drag-origin < 0 ? i :
+                        i >= root.drop-slot && i < root.drag-origin ? i + 1 :
+                        i > root.drag-origin && i < root.drop-slot ? i - 1 : i;
+                    x: mod(self.place,canvas.columns)*canvas.pitch + 1px; y: floor(self.place/canvas.columns)*canvas.stride;
+                    animate x, y { duration: root.drag-index >= 0 ? 110ms : 0ms; easing: ease-out; }
                     width: canvas.pitch - 2px; height: canvas.stride - 2px;
                     ordinal: i + 1; data: root.icons[id]; index: id; list: root.list; ink: root.ink;
                     icon-size: root.icon-size; text-size: root.text-size;
@@ -376,18 +390,26 @@ export component BoxWindow inherits Window {
                 }
                 if root.previewing: Rectangle {
                     for id[i] in root.shown.entries: EntryCell {
-                        x: mod(i,canvas.columns)*canvas.pitch + 1px; y: floor(i/canvas.columns)*canvas.stride;
+                        private property <int> place: root.drag-index >= 0 && !root.shown.mapped && i >= root.drop-slot ? i + 1 : i;
+                        x: mod(self.place,canvas.columns)*canvas.pitch + 1px; y: floor(self.place/canvas.columns)*canvas.stride;
+                        animate x, y { duration: 110ms; easing: ease-out; }
                         width: canvas.pitch - 2px; height: canvas.stride - 2px;
                         ordinal: i + 1; data: root.icons[id]; index: id; list: root.shown-list; ink: root.ink;
                         icon-size: root.icon-size; text-size: root.text-size;
                     }
                 }
                 if root.drag-index >= 0 && !root.shown.mapped: Rectangle {
-                    private property <bool> end-row: !root.shown-list && root.drop-slot > 0 && mod(root.drop-slot,root.cols) == 0 &&
-                        (root.drop-slot == root.shown.entries.length || root.drop-slot > floor(root.row-pos)*root.cols);
-                    x: root.shown-list ? 3px : (self.end-row ? root.cols : mod(root.drop-slot,root.cols))*root.cell;
-                    y: root.shown-list ? min(root.full - 3px,root.drop-slot*root.step) :
-                        (floor(root.drop-slot/root.cols) - (self.end-row ? 1 : 0))*root.step + 5px;
+                    private property <int> gap: root.drop-slot - (!root.previewing && root.drag-origin >= 0 && root.drop-slot > root.drag-origin ? 1 : 0);
+                    x: mod(self.gap,root.cols)*root.cell + 2px;
+                    y: floor(self.gap/root.cols)*root.step + 1px;
+                    width: root.cell - 4px; height: root.step - 4px;
+                    background: Theme.accent.with-alpha(0.16); border-radius: Theme.small;
+                    animate x,y { duration: 90ms; easing: ease-out; }
+                }
+                if root.drag-index >= 0 && !root.shown.mapped: Rectangle {
+                    private property <int> gap: root.drop-slot - (!root.previewing && root.drag-origin >= 0 && root.drop-slot > root.drag-origin ? 1 : 0);
+                    x: root.shown-list ? 3px : mod(self.gap,root.cols)*root.cell;
+                    y: root.shown-list ? self.gap*root.step : floor(self.gap/root.cols)*root.step + 5px;
                     width: root.shown-list ? root.cell - 6px : 3px;
                     height: root.shown-list ? 3px : root.step - 12px;
                     background: Theme.accent; border-radius: 1.5px;
@@ -485,4 +507,12 @@ export component BoxWindow inherits Window {
                 gesture(k,p,i) => {root.gesture(k,p,i);}
             }
         }
+    if root.edge != 0: Rectangle {
+        width: root.edge <= 2 ? 6px : parent.width;
+        height: root.edge <= 2 ? parent.height : 6px;
+        x: root.edge == 2 ? parent.width - self.width : 0px;
+        y: root.edge == 4 ? parent.height - self.height : 0px;
+        background: Theme.accent;
+        TouchArea {}
+    }
 }

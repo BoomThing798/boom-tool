@@ -1205,3 +1205,35 @@ msgstr " min"
 msgctxt "todo"
 msgid "分"
 msgstr " min"
+
+msgctxt "settings"
+msgid "格子背景"
+msgstr "Box background"
+
+msgctxt "settings"
+msgid "毛玻璃使用模糊壁纸"
+msgstr "Glass uses blurred wallpaper"
+
+msgctxt "settings"
+msgid "主题色"
+msgstr "Theme"
+
+msgctxt "settings"
+msgid "毛玻璃"
+msgstr "Glass"
+
+msgctxt "settings"
+msgid "图片…"
+msgstr "Image…"
+
+msgctxt "settings"
+msgid "模糊图片…"
+msgstr "Blurred…"
+
+msgctxt "settings"
+msgid "贴边自动收起"
+msgstr "Auto-hide at edges"
+
+msgctxt "settings"
+msgid "移开鼠标后隐藏，悬停在边缘展开"
+msgstr "Hover over the edge to reveal the box"

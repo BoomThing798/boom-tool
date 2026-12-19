@@ -366,6 +366,56 @@ fn url_icon(path: &Path, size: u32) -> Option<RgbaImage> {
     resource(&file?, index, size)
 }
 
+// Read only. Do not resolve MSI shortcuts or probe network, removable or offline drives.
+fn missing_target(path: &Path) -> Option<bool> {
+    if extension(path) != "lnk" || !local(path)?.is_file() {
+        return None;
+    }
+    let _com = Apartment::enter().ok()?;
+    let link: IShellLinkW =
+        unsafe { CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER) }.ok()?;
+    let file: IPersistFile = link.cast().ok()?;
+    unsafe { file.Load(&HSTRING::from(path), STGM_READ) }.ok()?;
+    let mut buf = vec![0u16; 32768];
+    unsafe { link.GetPath(&mut buf, ptr::null_mut(), SLGP_RAWPATH.0 as u32) }.ok()?;
+    let target = expand(&wide_path(&buf).to_string_lossy(), path)?;
+    if target.to_string_lossy().contains('%') {
+        return None;
+    }
+    let Component::Prefix(prefix) = target.components().next()? else {
+        return None;
+    };
+    let Prefix::Disk(letter) = prefix.kind() else {
+        return None;
+    };
+    let drive = HSTRING::from(format!("{}:\\", letter as char).as_str());
+    if unsafe { windows::Win32::Storage::FileSystem::GetDriveTypeW(&drive) } != 3 {
+        return None;
+    }
+    for part in target.ancestors().collect::<Vec<_>>().into_iter().rev() {
+        match fs::symlink_metadata(part) {
+            Ok(meta)
+                if meta.file_attributes()
+                    & (FILE_ATTRIBUTE_REPARSE_POINT
+                        | FILE_ATTRIBUTE_OFFLINE
+                        | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS
+                        | FILE_ATTRIBUTE_RECALL_ON_OPEN)
+                        .0
+                    != 0 =>
+            {
+                return None;
+            }
+            Ok(_) => (),
+            Err(e) => return Some(e.kind() == std::io::ErrorKind::NotFound),
+        }
+    }
+    Some(false)
+}
+
+pub fn broken_link(path: &Path) -> bool {
+    missing_target(path) == Some(true)
+}
+
 fn link_icon(path: &Path, size: u32) -> Option<RgbaImage> {
     // 只读加载，绝不调用 Resolve 或 Save。优先使用快捷方式自定义的图标和资源索引。
     let link: IShellLinkW =
@@ -449,6 +499,26 @@ mod tests {
         assert!(checked(Path::new("C:\\bad\0path")).is_err());
     }
 
+    #[test]
+    fn marks_missing_local_targets_without_modifying_the_link() {
+        let _com = Apartment::enter().unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        let link = tmp.path().join("demo.lnk");
+        let target = tmp.path().join("demo.exe");
+        fs::write(&target, b"test").unwrap();
+        unsafe {
+            let shortcut: IShellLinkW =
+                CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).unwrap();
+            shortcut.SetPath(&HSTRING::from(target.as_path())).unwrap();
+            let persist: IPersistFile = shortcut.cast().unwrap();
+            persist.Save(&HSTRING::from(link.as_path()), true).unwrap();
+        }
+        let before = fs::read(&link).unwrap();
+        assert!(!broken_link(&link));
+        fs::remove_file(target).unwrap();
+        assert!(broken_link(&link));
+        assert_eq!(before, fs::read(&link).unwrap());
+    }
     #[test]
     fn reads_shell_icons_from_local_resources_without_launching() {
         let temp = tempfile::tempdir().unwrap();

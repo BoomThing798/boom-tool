@@ -84,9 +84,26 @@ fn worker(shared: Shared) {
             }
         };
         // Shell 调用和结果发送均在队列锁之外进行。
-        let Ok(icon) = shell::icon(&path, 96) else {
+        let Ok(mut icon) = shell::icon(&path, 96) else {
             continue;
         };
+        if shell::broken_link(&path) {
+            let r = (icon.width().min(icon.height()) / 6) as i32;
+            let cx = icon.width() as i32 - r - 1;
+            let cy = icon.height() as i32 - r - 1;
+            for (x, y, p) in icon.enumerate_pixels_mut() {
+                let (dx, dy) = (x as i32 - cx, y as i32 - cy);
+                if dx * dx + dy * dy <= r * r {
+                    *p = if dx.abs() <= r / 7
+                        && ((-r * 2 / 3..=r / 6).contains(&dy) || (r / 3..=r * 2 / 3).contains(&dy))
+                    {
+                        image::Rgba([255; 4])
+                    } else {
+                        image::Rgba([207, 48, 44, 255])
+                    };
+                }
+            }
+        }
         let last = indices.pop().unwrap();
         for index in indices {
             if output.send((index, icon.clone())).is_err() {

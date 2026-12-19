@@ -1,6 +1,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod actions;
+mod backdrop;
 mod catalog;
 mod clipboard;
 mod collection;
@@ -24,6 +25,7 @@ mod preferences;
 mod public_restore;
 mod relocate;
 mod runtime;
+mod scheduler;
 mod session;
 mod shell;
 mod shell_menu;
@@ -41,8 +43,8 @@ mod widgets;
 mod window_paint;
 mod workspace;
 
-use slint::{ComponentHandle, Timer, TimerMode};
-use std::{cell::RefCell, path::PathBuf, rc::Rc, time::Duration};
+use slint::ComponentHandle;
+use std::{cell::RefCell, path::PathBuf, rc::Rc};
 use workspace::{Outcome, Workspace};
 slint::include_modules!();
 
@@ -78,7 +80,7 @@ fn run() -> Outcome {
     let ui = window_paint::create()?;
     ui.window().set_size(slint::LogicalSize::new(1260., 798.));
     // 先取得托盘单实例所有权，避免两个进程同时恢复分组。
-    let mut layers = runtime::Runtime::new(tray::Tray::new()?, data_dir()?)?;
+    let layers = runtime::Runtime::new(tray::Tray::new()?, data_dir()?)?;
     let jobs = layers.jobs.clone();
     let state = Rc::new(RefCell::new(Workspace::new(&ui, data_dir()?)?));
     macro_rules! bind {
@@ -86,6 +88,7 @@ fn run() -> Outcome {
             let weak=ui.as_weak();
             let shared=state.clone();
             ui.$cb(move |$($arg),*|{
+                scheduler::wake();
                 let Some(handle)=weak.upgrade() else {return};
                 let Ok(mut guard)=shared.try_borrow_mut() else {return};
                 let $a=&mut *guard;
@@ -126,77 +129,7 @@ fn run() -> Outcome {
     } else if state.borrow().cat.pinned.is_empty() {
         runtime::Runtime::manage(&ui)?;
     }
-    let mut check = diagnostics::Check::requested();
-    let mut tool = tool::Tools::default();
-    let mut updater = update::Updater::new();
-    let timer = Timer::default();
-    let mut last_window = None;
-    let mut next_system_check = std::time::Instant::now();
-    let weak = ui.as_weak();
-    let shared = state.clone();
-    timer.start(TimerMode::Repeated, Duration::from_millis(20), move || {
-        if let Some(w) = weak.upgrade()
-            && let Ok(mut app) = shared.try_borrow_mut()
-        {
-            if (w.window().is_visible() || w.get_detached() || !app.cat.groups.is_empty())
-                && let Some(first) = welcome.take()
-            {
-                let _ = first.hide();
-            }
-            if std::time::Instant::now() >= next_system_check {
-                next_system_check = std::time::Instant::now() + Duration::from_millis(1500);
-                if w.get_options().mode == 0 {
-                    let dark = system_theme::dark();
-                    if w.get_palette().dark != dark {
-                        w.set_palette(preferences::standard(dark));
-                        w.set_revision(w.get_revision().wrapping_add(1));
-                    }
-                }
-            }
-            let appearance = (
-                w.window().is_visible(),
-                w.get_radius(),
-                w.get_palette().dark,
-                welcome.is_some(),
-            );
-            if last_window != Some(appearance) {
-                if appearance.0 {
-                    desktop_layer::window_appearance(w.window(), appearance.1, appearance.2);
-                }
-                if let Some(first) = welcome.as_ref() {
-                    first.set_palette(w.get_palette());
-                    first.set_radius(w.get_radius());
-                    desktop_layer::window_appearance(first.window(), appearance.1, appearance.2);
-                }
-                last_window = Some(appearance);
-            }
-            if w.get_modal() == 0 {
-                app.context = None;
-            }
-            if let Err(error) = layers
-                .tick(&w, &mut app)
-                .and_then(|_| tool.sync(&w, app.editing, app.tab_parent.is_some()))
-            {
-                eprintln!("桌面格子错误 {error}");
-                if !w.window().is_visible() {
-                    w.set_detached(true);
-                }
-                report(&w, Err(error));
-            }
-            if check.is_none() {
-                updater.tick(&w, layers.jobs.busy());
-            }
-            if let Some(c) = check.as_mut() {
-                c.tick(
-                    &w,
-                    &mut layers,
-                    &mut app,
-                    welcome.as_ref(),
-                    tool.window.as_ref(),
-                );
-            }
-        }
-    });
+    let timer = runtime::driver::start(&ui, state.clone(), layers, welcome);
     let result = slint::run_event_loop_until_quit().map_err(|e| e.to_string());
     timer.stop();
     while let Some((_, result)) = jobs.next(true) {
@@ -206,6 +139,9 @@ fn run() -> Outcome {
     }
     // 关管理窗口或隐藏格子不会结束事件循环。默认保留收纳，仅在用户开启选项时归还桌面原件。
     session::leave(&state.borrow().db)?;
+    if result.is_ok() {
+        state.borrow().db.set("runtime.active", "0")?;
+    }
     result
 }
 

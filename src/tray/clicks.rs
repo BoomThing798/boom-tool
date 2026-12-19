@@ -20,38 +20,36 @@ impl Clicks {
         if std::mem::take(&mut self.ignore_release) {
             return None;
         }
-        let expired = self.poll(now);
-        if self.deadline.take().is_some() {
+        // 兼容只发送选择通知的外壳。单击只用于识别双击，超时不执行动作。
+        if self.deadline.take().is_some_and(|end| now < end) {
             return Some(Action::Desktop);
         }
         self.deadline = Some(now + interval);
-        expired
-    }
-    pub fn poll(&mut self, now: Instant) -> Option<Action> {
-        if self.deadline.is_some_and(|end| now >= end) {
-            self.deadline = None;
-            Some(Action::Toggle)
-        } else {
-            None
-        }
+        None
     }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
-    fn double_cancels_toggle_and_consumes_release() {
+    fn double_consumes_extra_release() {
         let mut c = Clicks::default();
         let t = Instant::now();
         let d = Duration::from_millis(400);
         assert_eq!(c.select(t, d), None);
         assert_eq!(c.double(), Action::Desktop);
         assert_eq!(c.select(t, d), None);
-        assert_eq!(c.poll(t + d), None);
         c.down();
         assert_eq!(c.select(t + d, d), None);
-        assert_eq!(c.poll(t + d + d), Some(Action::Toggle));
-        assert_eq!(c.poll(t + d + d), None);
+    }
+    #[test]
+    fn isolated_clicks_never_toggle_boxes() {
+        let mut c = Clicks::default();
+        let t = Instant::now();
+        let d = Duration::from_millis(400);
+        assert_eq!(c.select(t, d), None);
+        assert_eq!(c.select(t + d, d), None);
+        assert_eq!(c.select(t + d * 4, d), None);
     }
     #[test]
     fn select_only_shell_also_handles_double() {
@@ -60,6 +58,5 @@ mod tests {
         let d = Duration::from_millis(400);
         assert_eq!(c.select(t, d), None);
         assert_eq!(c.select(t + d / 2, d), Some(Action::Desktop));
-        assert_eq!(c.poll(t + d), None);
     }
 }
