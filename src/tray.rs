@@ -2,6 +2,7 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
     Toggle,
+    Desktop,
     New,
     Map,
     Manage,
@@ -14,12 +15,16 @@ pub enum Action {
     Quit,
 }
 
+mod clicks;
+use clicks::Clicks;
+
 #[cfg(windows)]
 pub use win::{Tray, is_running, request_exit};
 
 #[cfg(windows)]
 mod win {
-    use super::Action;
+    use super::{Action, Clicks};
+    use std::time::{Duration, Instant};
     use std::{
         cell::{Cell, RefCell},
         collections::VecDeque,
@@ -54,6 +59,11 @@ mod win {
     const ICON_EVENT: u32 = WM_APP + 310;
     const SHOW_MANAGER: u32 = WM_APP + 311;
     const ICON_ID: u32 = 1;
+    fn double_interval() -> Duration {
+        Duration::from_millis(unsafe {
+            windows_sys::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime()
+        } as u64)
+    }
     const KEY_SELECT: u32 = NIN_SELECT | NINF_KEY;
     const COMMANDS: &[(&str, Option<Action>)] = &[
         ("显示 / 隐藏格子", Some(Action::Toggle)),
@@ -181,6 +191,7 @@ mod win {
         taskbar_created: u32,
         actions: RefCell<VecDeque<Action>>,
         in_menu: Cell<bool>,
+        clicks: RefCell<Clicks>,
     }
 
     impl Tray {
@@ -226,6 +237,7 @@ mod win {
                     icon: null_mut(),
                     actions: RefCell::new(VecDeque::new()),
                     in_menu: Cell::new(false),
+                    clicks: Default::default(),
                 };
                 ExtractIconExW(exe.as_ptr(), 0, null_mut(), &mut inner.icon, 1);
                 if inner.icon.is_null() {
@@ -261,7 +273,11 @@ mod win {
         }
 
         pub fn next(&self) -> Option<Action> {
-            self.0.actions.borrow_mut().pop_front()
+            self.0
+                .actions
+                .borrow_mut()
+                .pop_front()
+                .or_else(|| self.0.clicks.borrow_mut().poll(Instant::now()))
         }
 
         pub fn file_menu(
@@ -285,7 +301,13 @@ mod win {
     impl Inner {
         fn notification(&self) -> NOTIFYICONDATAW {
             let mut tip = [0u16; 128];
-            for (slot, ch) in tip.iter_mut().zip("Boom Desktop".encode_utf16()) {
+            for (slot, ch) in tip.iter_mut().zip(
+                crate::i18n::choose(
+                    "Boom 桌面 · 单击显隐格子，双击显示桌面",
+                    "Boom Desktop · Click to toggle boxes, double-click to show desktop",
+                )
+                .encode_utf16(),
+            ) {
                 *slot = ch;
             }
             NOTIFYICONDATAW {
@@ -416,12 +438,27 @@ mod win {
                 ICON_EVENT => {
                     let code = lp as u32 & 0xffff;
                     let id = lp as u32 >> 16;
-                    match (id, code) {
-                        (ICON_ID, NIN_SELECT | KEY_SELECT) => Some(Action::Toggle),
-                        (ICON_ID, WM_CONTEXTMENU) => app.context_menu(),
-                        // 兼容未接受 NOTIFYICON_VERSION_4 的外壳。
-                        (0, WM_LBUTTONUP) if wp == ICON_ID as usize => Some(Action::Toggle),
-                        (0, WM_RBUTTONUP) if wp == ICON_ID as usize => app.context_menu(),
+                    let legacy = id == 0 && wp == ICON_ID as usize;
+                    let modern = id == ICON_ID;
+                    match code {
+                        WM_LBUTTONDOWN if legacy || modern => {
+                            app.clicks.borrow_mut().down();
+                            None
+                        }
+                        WM_LBUTTONDBLCLK if legacy || modern => {
+                            Some(app.clicks.borrow_mut().double())
+                        }
+                        NIN_SELECT if modern => app
+                            .clicks
+                            .borrow_mut()
+                            .select(Instant::now(), double_interval()),
+                        WM_LBUTTONUP if legacy => app
+                            .clicks
+                            .borrow_mut()
+                            .select(Instant::now(), double_interval()),
+                        KEY_SELECT if modern => Some(Action::Toggle),
+                        WM_CONTEXTMENU if modern => app.context_menu(),
+                        WM_RBUTTONUP if legacy => app.context_menu(),
                         _ => None,
                     }
                 }

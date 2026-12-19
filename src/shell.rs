@@ -27,6 +27,16 @@ use windows::{
     core::{HSTRING, Interface, Owned, PCWSTR},
 };
 
+pub fn show_desktop() -> Result<(), String> {
+    let _com = Apartment::enter()?;
+    unsafe {
+        let shell: IShellDispatch4 =
+            CoCreateInstance(&Shell, None, CLSCTX_INPROC_SERVER | CLSCTX_LOCAL_SERVER)
+                .map_err(|e| e.to_string())?;
+        shell.ToggleDesktop().map_err(|e| e.to_string())
+    }
+}
+
 pub(crate) struct Apartment(bool);
 
 impl Apartment {

@@ -1,5 +1,17 @@
 use super::*;
 
+pub(super) struct PendingWindow {
+    ui: crate::BoxWindow,
+    since: Instant,
+}
+impl PendingWindow {
+    fn prepare(group: &crate::Partition, w: &AppWindow) -> Result<Self, String> {
+        Ok(Self {
+            ui: Widget::prepare(group, w)?,
+            since: Instant::now(),
+        })
+    }
+}
 impl Runtime {
     pub fn sync(&mut self, w: &AppWindow, app: &Workspace) -> Outcome {
         let state = (w.get_revision(), w.get_boxes_visible(), w.get_scale());
@@ -28,11 +40,11 @@ impl Runtime {
                 state.1 && tabs.active(id, &app.cat.pinned)
             }
         };
-        self.pending.retain(|id, ui| {
+        self.pending.retain(|id, pending| {
             if visible(*id) {
                 return true;
             }
-            let _ = ui.hide();
+            let _ = pending.ui.hide();
             false
         });
         self.boxes.retain(|b| {
@@ -56,7 +68,18 @@ impl Runtime {
                     b.bind(&group, &self.queue, self.jobs.clone(), &app.db)?;
                 }
                 b.update(w, group)?;
-            } else if let Some(ui) = self.pending.remove(&(group.id as i64)) {
+            } else if let Some(pending) = self.pending.remove(&id) {
+                // 多次 sync 可能发生在同一轮消息循环，不能用刷新次数判断 HWND 就绪。
+                if native::window_bounds(pending.ui.window()).is_none() {
+                    if pending.since.elapsed() < Duration::from_secs(3) {
+                        self.pending.insert(id, pending);
+                    } else {
+                        let _ = pending.ui.hide();
+                        self.pending.insert(id, PendingWindow::prepare(&group, w)?);
+                    }
+                    continue;
+                }
+                let ui = pending.ui;
                 let areas = self
                     .boxes
                     .iter()
@@ -74,9 +97,8 @@ impl Runtime {
                     &areas,
                 )?);
             } else {
-                // Winit 在事件循环中创建 HWND，下一次刷新再绑定到桌面。
-                self.pending
-                    .insert(group.id as i64, Widget::prepare(&group, w)?);
+                // Winit 在事件循环中异步创建 HWND。
+                self.pending.insert(id, PendingWindow::prepare(&group, w)?);
             }
         }
         for b in &self.boxes {

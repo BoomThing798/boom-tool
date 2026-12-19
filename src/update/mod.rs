@@ -15,6 +15,8 @@ pub struct Updater {
     ready: Option<Package>,
     manual: bool,
     prompt: bool,
+    confirmation: Option<mpsc::Receiver<bool>>,
+    approved: bool,
     status: (&'static str, &'static str),
 }
 impl Updater {
@@ -25,6 +27,8 @@ impl Updater {
             ready: None,
             manual: false,
             prompt: false,
+            confirmation: None,
+            approved: false,
             status: ("", ""),
         }
     }
@@ -77,28 +81,46 @@ impl Updater {
                 }
             };
         }
-        if request == 2 {
+        if request == 2 && self.confirmation.is_none() && !self.approved {
             self.prompt = true;
             self.manual = true;
         }
-        if let Some(pkg) = &self.ready
-            && self.prompt
-            && !busy
-        {
-            self.prompt = false;
-            let answer = rfd::MessageDialog::new()
-                .set_title("Boom Desktop")
-                .set_description(format!(
+        if let Some(pkg) = &self.ready {
+            if self.prompt && !busy && self.confirmation.is_none() {
+                self.prompt = false;
+                let message = format!(
                     "v{} {}",
                     pkg.version,
                     choose(
                         "已下载并校验。现在安装并重启？",
                         "is ready. Install and restart now?"
                     )
-                ))
-                .set_buttons(rfd::MessageButtons::YesNo)
-                .show();
-            if answer == rfd::MessageDialogResult::Yes {
+                );
+                // 原生确认框运行自己的消息循环，不能占用 Slint 的事件线程。
+                let (tx, rx) = mpsc::channel();
+                self.confirmation = Some(rx);
+                std::thread::spawn(move || {
+                    let answer = rfd::MessageDialog::new()
+                        .set_title("Boom Desktop")
+                        .set_description(message)
+                        .set_buttons(rfd::MessageButtons::YesNo)
+                        .show();
+                    let _ = tx.send(answer == rfd::MessageDialogResult::Yes);
+                });
+            }
+            if let Some(rx) = &self.confirmation {
+                match rx.try_recv() {
+                    Ok(yes) => {
+                        self.approved = yes;
+                        self.confirmation = None;
+                    }
+                    Err(mpsc::TryRecvError::Disconnected) => self.confirmation = None,
+                    Err(mpsc::TryRecvError::Empty) => {}
+                }
+            }
+            // 等待用户确认期间可能又开始了收纳操作。
+            if self.approved && !busy {
+                self.approved = false;
                 match install::restart(&pkg.bytes) {
                     Ok(()) => {
                         let _ = slint::quit_event_loop();

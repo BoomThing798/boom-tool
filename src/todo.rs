@@ -95,6 +95,7 @@ impl Reminders {
             self.close();
         }
         let ui = ReminderWindow::new().map_err(|e| e.to_string())?;
+        crate::window_paint::watch(ui.window());
         ui.set_palette(w.get_palette());
         ui.set_event(item);
         let response = self.response.clone();
@@ -119,6 +120,7 @@ impl Reminders {
             ));
         }
         ui.show().map_err(|e| e.to_string())?;
+        crate::window_paint::redraw(ui.window());
         self.window = Some(ui);
         Ok(())
     }

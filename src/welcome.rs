@@ -16,6 +16,7 @@ pub fn create(app: &mut Workspace, w: &AppWindow, name: slint::SharedString) -> 
 
 pub fn show(manager: &AppWindow, state: &Rc<RefCell<Workspace>>) -> Result<WelcomeWindow, String> {
     let ui = WelcomeWindow::new().map_err(|e| e.to_string())?;
+    crate::window_paint::watch(ui.window());
     ui.set_palette(manager.get_palette());
     ui.set_radius(manager.get_radius());
     let weak = ui.as_weak();
@@ -65,5 +66,6 @@ pub fn show(manager: &AppWindow, state: &Rc<RefCell<Workspace>>) -> Result<Welco
         }
     });
     ui.show().map_err(|e| e.to_string())?;
+    crate::window_paint::redraw(ui.window());
     Ok(ui)
 }

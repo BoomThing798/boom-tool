@@ -20,7 +20,7 @@ pub struct Runtime {
     pub jobs: std::rc::Rc<crate::drop_jobs::Jobs>,
     quitting: bool,
     pub boxes: Vec<Widget>,
-    pending: std::collections::HashMap<i64, crate::BoxWindow>,
+    pending: std::collections::HashMap<i64, windows::PendingWindow>,
     pub tray: Tray,
     pub queue: Queue,
     deferred: Option<Action>,
@@ -64,7 +64,7 @@ impl Runtime {
             w.window().set_minimized(false);
         }
         w.show().map_err(|e| e.to_string())?;
-        crate::manager_paint::redraw(w.window());
+        crate::window_paint::redraw(w.window());
         Ok(())
     }
 
@@ -76,6 +76,10 @@ impl Runtime {
                 w.set_boxes_visible(true);
                 self.sync(w, app)?;
                 self.deferred = Some(cmd);
+            }
+            Action::Desktop => {
+                shell::show_desktop()?;
+                w.set_boxes_visible(true);
             }
             Action::Toggle => {
                 if app.cat.pinned.is_empty() {

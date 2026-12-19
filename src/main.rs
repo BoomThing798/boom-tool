@@ -17,7 +17,6 @@ mod i18n;
 mod identity;
 mod layout;
 mod loader;
-mod manager_paint;
 mod monitor;
 mod panels;
 mod plugins;
@@ -39,6 +38,7 @@ mod tray;
 mod update;
 mod welcome;
 mod widgets;
+mod window_paint;
 mod workspace;
 
 use slint::{ComponentHandle, Timer, TimerMode};
@@ -75,7 +75,7 @@ fn run() -> Outcome {
     if tray::is_running()? {
         return Ok(());
     }
-    let ui = manager_paint::create()?;
+    let ui = window_paint::create()?;
     ui.window().set_size(slint::LogicalSize::new(1260., 798.));
     // 先取得托盘单实例所有权，避免两个进程同时恢复分组。
     let mut layers = runtime::Runtime::new(tray::Tray::new()?, data_dir()?)?;
@@ -183,7 +183,9 @@ fn run() -> Outcome {
                 }
                 report(&w, Err(error));
             }
-            updater.tick(&w, layers.jobs.busy());
+            if check.is_none() {
+                updater.tick(&w, layers.jobs.busy());
+            }
             if let Some(c) = check.as_mut() {
                 c.tick(
                     &w,

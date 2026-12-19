@@ -43,7 +43,7 @@ pub struct Widget {
 impl Widget {
     pub fn prepare(g: &Partition, manager: &AppWindow) -> Result<BoxWindow, String> {
         native::with_desktop_dpi(|| -> Result<_, slint::PlatformError> {
-            let ui = BoxWindow::new()?;
+            let ui = crate::window_paint::desktop(BoxWindow::new)?;
             ui.on_arrange(crate::tabs::arrange);
             ui.set_group(g.clone());
             ui.set_icons(manager.get_icons());

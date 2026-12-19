@@ -340,19 +340,52 @@ impl Check {
     }
 
     // 读取实际 HWND 客户区，避免仅验证离屏快照而漏掉窗口表面丢失。
-    fn check_manager_frame(w: &AppWindow, file: &mut File) -> Outcome {
+    // 仅在隔离自检中破坏独立设置窗口边缘的一点，模拟旧帧像素丢失。
+    // 切换标签只会使中部控件失效，下一阶段检查边缘是否也恢复。
+    fn damage_margin(window: &slint::Window) -> Outcome {
         use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-        use windows_sys::Win32::Graphics::Gdi::{GetDC, GetPixel, ReleaseDC};
-        let handle = w.window().window_handle();
+        use windows_sys::Win32::Graphics::Gdi::{GetDC, ReleaseDC, SetPixel};
+        let handle = window.window_handle();
         let RawWindowHandle::Win32(raw) =
             handle.window_handle().map_err(|e| e.to_string())?.as_raw()
         else {
-            return Err("无法获取管理窗口".into());
+            return Err("无法获取设置窗口".into());
         };
         let hwnd = raw.hwnd.get() as _;
-        let size = w.window().size();
+        let y = window.size().height as i32 / 2;
+        unsafe {
+            let dc = GetDC(hwnd);
+            if dc.is_null() {
+                return Err("无法获取设置客户区".into());
+            }
+            let result = SetPixel(dc, 10, y, 0xff00ff);
+            ReleaseDC(hwnd, dc);
+            if result == u32::MAX {
+                return Err("无法模拟绘制丢失".into());
+            }
+        }
+        Ok(())
+    }
+    fn check_manager_frame(w: &AppWindow, file: &mut File) -> Outcome {
+        Self::check_frame(w.window(), w.get_palette().canvas, "manager", file)
+    }
+    fn check_frame(
+        window: &slint::Window,
+        bg: slint::Color,
+        label: &str,
+        file: &mut File,
+    ) -> Outcome {
+        use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+        use windows_sys::Win32::Graphics::Gdi::{GetDC, GetPixel, ReleaseDC};
+        let handle = window.window_handle();
+        let RawWindowHandle::Win32(raw) =
+            handle.window_handle().map_err(|e| e.to_string())?.as_raw()
+        else {
+            return Err("无法获取窗口".into());
+        };
+        let hwnd = raw.hwnd.get() as _;
+        let size = window.size();
         let (x, y) = (size.width as i32, size.height as i32);
-        let bg = w.get_palette().canvas;
         let expected = u32::from_le_bytes([bg.red(), bg.green(), bg.blue(), 0]);
         let samples = unsafe {
             let dc = GetDC(hwnd);
@@ -373,10 +406,10 @@ impl Check {
         };
         let _ = writeln!(
             file,
-            "manager native frame {x}x{y} expected={expected:x} pixels={samples:x?}"
+            "{label} native frame {x}x{y} expected={expected:x} pixels={samples:x?}"
         );
         if samples.iter().any(|p| *p != expected) {
-            return Err("管理界面背景未完整绘制".into());
+            return Err(format!("{label} 背景未完整绘制"));
         }
         Ok(())
     }
@@ -861,7 +894,12 @@ impl Check {
                 r.tick(w, app)?;
                 r.tray_command(w, app, Action::Toggle)?;
             }
-            5 => r.tray_command(w, app, Action::Toggle)?,
+            5 => {
+                r.tray_command(w, app, Action::Toggle)?;
+                // 同一轮事件循环里连续刷新，第二次不能假定新建窗口已有 HWND。
+                r.sync(w, app)?;
+                r.sync(w, app)?;
+            }
             6 => r.tray_command(w, app, Action::Manage)?,
             phase => {
                 if matches!(phase, 16 | 17 | 18) {
@@ -886,6 +924,22 @@ impl Check {
                 }
                 if (16..=19).contains(&phase) && w.window().is_visible() {
                     return Err("意外弹出管理窗口".into());
+                }
+                if matches!(phase, 18 | 19) {
+                    let form = tool.ok_or("独立设置窗口丢失")?;
+                    Self::check_frame(
+                        form.window(),
+                        form.get_palette().surface,
+                        "settings",
+                        &mut file,
+                    )?;
+                    if phase == 19
+                        && (!form.get_update_ready()
+                            || form.get_tab() != 6
+                            || form.get_update_status() != "模拟更新已下载并校验")
+                    {
+                        return Err("设置页未刷新更新状态".into());
+                    }
                 }
                 if let Ok(img) = tool
                     .map(|t| t.window())
@@ -1040,6 +1094,11 @@ impl Check {
                             return Ok(());
                         }
                         18 => {
+                            Self::damage_margin(tool.unwrap().window())?;
+                            tool.unwrap().set_tab(6);
+                            w.set_update_ready(true);
+                            w.set_update_status("模拟更新已下载并校验".into());
+                            tool.unwrap().window().request_redraw();
                             Self::check_panel(w, r, app, crate::monitor::ID, &mut file)?;
                             let panel = r
                                 .boxes
@@ -1077,6 +1136,8 @@ impl Check {
                             return Ok(());
                         }
                         19 => {
+                            w.set_update_ready(false);
+                            w.set_update_status("".into());
                             if w.get_options().monitor
                                 || r.boxes.len() != 1
                                 || app.db.get("monitor")?.as_deref() != Some("0")

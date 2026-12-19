@@ -24,6 +24,7 @@ fn close(w: &AppWindow) {
 }
 fn create(w: &AppWindow) -> Result<ToolWindow, String> {
     let ui = ToolWindow::new().map_err(|e| e.to_string())?;
+    crate::window_paint::watch(ui.window());
     ui.set_colors(w.get_colors());
     ui.set_data_path(w.get_data_path());
     ui.set_edit_mapped(w.get_edit_mapped());
@@ -162,6 +163,7 @@ impl Tools {
                 ));
             }
             ui.show().map_err(|e| e.to_string())?;
+            crate::window_paint::redraw(ui.window());
         } else {
             let state = (w.get_radius(), w.get_palette().dark);
             if self.last != Some(state) {
