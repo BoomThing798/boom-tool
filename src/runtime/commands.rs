@@ -226,7 +226,7 @@ impl Runtime {
                 }
                 return Ok(());
             }
-            "lock" if id < 0 => b.layout.locked = !b.layout.locked,
+            "lock" => b.layout.locked = !b.layout.locked,
             cmd if id < 0
                 && (cmd == "hide" || cmd == "plugin-click" || cmd.starts_with("clip-")) =>
             {

@@ -19,7 +19,7 @@ mod clicks;
 use clicks::Clicks;
 
 #[cfg(windows)]
-pub use win::{Tray, is_running, request_exit};
+pub use win::{Tray, is_running, request_exit, widget_owner};
 
 #[cfg(windows)]
 mod win {
@@ -154,6 +154,10 @@ mod win {
             PostMessageW(hwnd, SHOW_MANAGER, 0, 0);
             true
         }
+    }
+
+    pub fn widget_owner() -> Option<isize> {
+        CURRENT.with(|slot| slot.borrow().upgrade().map(|tray| tray.hwnd as isize))
     }
 
     pub fn is_running() -> Result<bool, String> {

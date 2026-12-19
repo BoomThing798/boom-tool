@@ -188,10 +188,84 @@ pub fn move_verified(from: &Path, to: &Path, expected: &str) -> Result<(), Strin
     rename_locked(&file, &target)
 }
 
+/// Reuse a verified destination only within one worker's batch. Its open handle
+/// denies renames and deletion. Folders still need the full nesting check.
+#[derive(Default)]
+pub(crate) struct FileBatch {
+    targets: std::collections::HashMap<std::path::PathBuf, (File, u64, std::path::PathBuf)>,
+}
+
+impl FileBatch {
+    pub fn transfer(&mut self, from: &Path, to: &Path, expected: &str) -> Result<(), String> {
+        if !expected.ends_with(":f") {
+            return move_verified(from, to, expected);
+        }
+        relocate::check_path(from)?;
+        relocate::check_path(to)?;
+        relocate::valid_name(from.file_name().ok_or("缺少原文件名")?)?;
+        let name = relocate::valid_name(to.file_name().ok_or("缺少目标文件名")?)?;
+        let parent = to.parent().ok_or("缺少目标目录")?;
+        if !self.targets.contains_key(parent) {
+            let folder = open(parent, 0, FILE_SHARE_READ | FILE_SHARE_WRITE)?;
+            let (volume, id) = identity(&folder)?;
+            if !id.ends_with(":d") {
+                return Err("目标不是文件夹".into());
+            }
+            let path = parent
+                .canonicalize()
+                .map_err(|e| format!("无法核验目标目录（{e}）"))?;
+            self.targets
+                .insert(parent.to_owned(), (folder, volume, path));
+        }
+        let (_, volume, path) = &self.targets[parent];
+        let source = from
+            .parent()
+            .ok_or("缺少原目录")?
+            .canonicalize()
+            .map_err(|e| format!("无法核验原目录（{e}）"))?;
+        if source.as_os_str().eq_ignore_ascii_case(path.as_os_str()) {
+            return Err("项目已在目标文件夹内".into());
+        }
+        let file = open(from, DELETE, FILE_SHARE_READ)?;
+        let (actual_volume, actual) = identity(&file)?;
+        if expected != actual {
+            return Err(format!(
+                "此项目已不是之前拖入的原件，已跳过 {}",
+                from.display()
+            ));
+        }
+        if *volume != actual_volume {
+            return Err("重新收纳不支持跨卷移动".into());
+        }
+        // Prepare already checked for conflicts. FileRenameInfo refuses any
+        // name that appeared after that check, without searching for suffixes.
+        rename_locked(&file, &path.join(name))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use tempfile::tempdir;
+
+    #[test]
+    fn batch_rechecks_source_and_never_overwrites_a_late_conflict() {
+        let temp = tempdir().unwrap();
+        let dir = temp.path().join("target");
+        fs::create_dir(&dir).unwrap();
+        let mut batch = FileBatch::default();
+        let a = temp.path().join("a.lnk");
+        let b = temp.path().join("b.lnk");
+        let to = dir.join("a.lnk");
+        fs::write(&a, b"first").unwrap();
+        fs::write(&b, b"second").unwrap();
+        let original = key(&a).unwrap();
+        batch.transfer(&a, &to, &original).unwrap();
+        assert!(batch.transfer(&b, &dir.join("b.lnk"), &original).is_err());
+        assert!(batch.transfer(&b, &to, &key(&b).unwrap()).is_err());
+        assert_eq!(fs::read(&to).unwrap(), b"first");
+        assert_eq!(fs::read(&b).unwrap(), b"second");
+    }
 
     #[test]
     fn file_identity_survives_rename_and_verified_move() {

@@ -350,6 +350,23 @@ impl Storage {
         Ok(entries)
     }
 
+    /// All intents are durable before the first rename. Never hold a database lock during Shell calls.
+    pub fn mark_batch(&self, rows: &[Tracked]) -> Result<(), String> {
+        if rows.is_empty() {
+            return Ok(());
+        }
+        let tx = self.transaction()?;
+        for row in rows {
+            self.mark(
+                &row.path,
+                row.key.as_deref().ok_or("缺少原件身份")?,
+                row.position,
+                row.state,
+            )?;
+        }
+        tx.commit().map_err(db_error)
+    }
+
     pub fn mark(
         &self,
         path: &Path,

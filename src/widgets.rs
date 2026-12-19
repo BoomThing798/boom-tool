@@ -108,8 +108,12 @@ impl Widget {
             let ui = crate::window_paint::desktop(BoxWindow::new)?;
             crate::window_paint::watch(ui.window());
             ui.on_arrange(crate::tabs::arrange);
-            ui.set_group(g.clone());
-            ui.set_icons(manager.get_icons());
+            // Keep the off-screen HWND cheap until we know its final bounds.
+            ui.set_group(Partition {
+                id: g.id,
+                title: g.title.clone(),
+                ..Default::default()
+            });
             ui.set_radius(manager.get_radius());
             ui.set_palette(manager.get_palette());
             ui.window()

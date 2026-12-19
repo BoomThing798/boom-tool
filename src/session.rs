@@ -1,4 +1,5 @@
 //! 默认永久收纳，可选退出时临时归还桌面。始终只遍历用户收纳过的记录。
+mod batch;
 use crate::{
     collection, desktop_position, identity,
     storage::{Storage, Tracked},
@@ -14,7 +15,6 @@ const ON_DESKTOP: i32 = 2;
 const COLLECTING: i32 = 3;
 
 type Outcome = Result<(), String>;
-type Position = (i32, i32);
 
 fn is_desktop_item(roots: &[PathBuf], path: &Path) -> bool {
     let Some(parent) = path.parent() else {
@@ -122,95 +122,19 @@ fn reconcile(db: &Storage, r: &Tracked, key: &str) -> Result<i32, String> {
     }
 }
 
-fn switch_one(
-    db: &Storage,
-    r: &Tracked,
-    leaving: bool,
-    with_shell: bool,
-    positions: &mut Vec<(PathBuf, Position)>,
-    batch: &mut Vec<Tracked>,
-    protected: impl Fn(&Path, bool) -> bool,
-) -> Outcome {
-    if prune_link(db, r)? {
-        return Ok(());
-    }
-    if !collection::managed(db, &r.path)? {
-        return Err("原收纳格子已不存在".into());
-    }
-    // 0.3 版未记录文件 ID。只认领原收纳目录里的既有项目，绝不从桌面同名文件推断身份。
-    let key = match &r.key {
-        Some(key) => key.clone(),
-        None if r.state == STORED && present(&r.path)? => {
-            let key = identity::key(&r.path)?;
-            db.mark(&r.path, &key, None, STORED)?;
-            key
-        }
-        None => return Err("缺少原件身份记录，已跳过".into()),
-    };
-    let state = reconcile(db, r, &key)?;
-    let (from, to, staging, done) = match (leaving, state) {
-        (true, STORED) => (&r.path, &r.original, RETURNING, ON_DESKTOP),
-        (false, ON_DESKTOP) => (&r.original, &r.path, COLLECTING, STORED),
-        _ => return Ok(()),
-    };
-    let exists = present(from)?;
-    if !exists && from.parent().is_none_or(|dir| fs::read_dir(dir).is_err()) {
-        return Err("原目录暂时不可用，已保留收纳记录".into());
-    }
-    if !exists || identity::key(from)? != key {
-        // 用户在程序关闭期间移走、删除或替换了图标，不再接管这个路径。
-        db.forget(&r.path)?;
-        if leaving {
-            return Err("收纳文件已移走或被替换，未移动其他同名文件".into());
-        }
-        return Ok(());
-    }
-    if present(to)? {
-        return Err(format!("目标已存在，未覆盖。原件仍在 {}", from.display()));
-    }
-    if !leaving
-        && let Some(parent) = from.parent()
-        && !desktop_position::is_public(parent)
-    {
-        identity::can_return(parent, from.is_dir())
-            .map_err(|e| format!("无法写回该目录，原件已留在桌面。{e}"))?;
-    }
-    let position = if !leaving && with_shell {
-        desktop_position::capture(from)
-    } else {
-        None
-    };
-    db.mark(&r.path, &key, position, staging)?;
-    if leaving && protected(to, from.is_dir()) {
-        batch.push(Tracked {
-            key: Some(key),
-            state: RETURNING,
-            ..r.clone()
-        });
-        return Ok(());
-    }
-    // 不根据路径二次打开要移动的原件，句柄校验与改名由同一次打开完成。
-    let moved = identity::move_verified(from, to, &key);
-    if let Err(e) = moved {
-        if identity::key(from).as_deref() == Ok(key.as_str()) {
-            db.mark(&r.path, &key, None, state)?;
-        }
-        return Err(e);
-    }
-    db.mark(&r.path, &key, None, done)?;
-    if leaving && let Some(position) = r.position {
-        positions.push((to.clone(), position));
-    }
-    Ok(())
-}
-
 fn change(db: &Storage, roots: &[PathBuf], leaving: bool, with_shell: bool) -> Outcome {
+    let mut permissions = std::collections::HashMap::new();
     change_with(
         db,
         roots,
         leaving,
         with_shell,
-        |path, is_dir| with_shell && crate::public_restore::protected(path, is_dir),
+        |path, is_dir| {
+            with_shell
+                && *permissions
+                    .entry((path.parent().map(Path::to_owned), is_dir))
+                    .or_insert_with(|| crate::public_restore::protected(path, is_dir))
+        },
         crate::public_restore::move_batch,
     )
 }
@@ -220,28 +144,52 @@ fn change_with(
     roots: &[PathBuf],
     leaving: bool,
     with_shell: bool,
-    protected: impl Fn(&Path, bool) -> bool,
+    mut protected: impl FnMut(&Path, bool) -> bool,
     perform: impl FnOnce(&Storage, &[Tracked]) -> Outcome,
 ) -> Outcome {
     let mut errors = vec![];
     let mut positions = vec![];
     let mut batch = vec![];
+    let mut planned = Vec::new();
+    let mut checks = batch::Checks::default();
     for r in db.tracked()? {
         if !is_desktop_item(roots, &r.original) {
             continue;
         }
-        if let Err(e) = switch_one(
-            db,
-            &r,
-            leaving,
-            with_shell,
-            &mut positions,
-            &mut batch,
-            &protected,
-        ) {
-            errors.push(format!("{}　{e}", r.original.display()));
+        match batch::prepare(db, &r, leaving, &mut checks, with_shell) {
+            Ok(Some(row)) => planned.push(row),
+            Ok(None) => (),
+            Err(e) => errors.push(format!("{}　{e}", r.original.display())),
         }
     }
+    drop(checks);
+    // A crash anywhere after this commit is reconciled by file ID on next startup.
+    db.mark_batch(&planned)?;
+    let mut local = Vec::new();
+    for row in planned {
+        if leaving
+            && protected(
+                &row.original,
+                row.key.as_deref().is_some_and(|k| k.ends_with(":d")),
+            )
+        {
+            batch.push(row);
+        } else {
+            local.push(row);
+        }
+    }
+    let mut finished = Vec::with_capacity(local.len());
+    for (row, result) in batch::run(local, leaving) {
+        if let Err(e) = result {
+            errors.push(format!("{}　{e}", row.original.display()));
+        } else if leaving && let Some(position) = row.position {
+            positions.push((row.original.clone(), position));
+        }
+        if matches!(row.state, STORED | ON_DESKTOP) {
+            finished.push(row);
+        }
+    }
+    db.mark_batch(&finished)?;
     let mut reason = String::new();
     if !batch.is_empty() {
         let result = perform(db, &batch);
@@ -342,6 +290,38 @@ mod tests {
     use super::*;
     use crate::collection::{create, directory, move_items};
     use tempfile::tempdir;
+    #[test]
+    #[ignore = "manual performance measurement with isolated files"]
+    fn measure_desktop_transitions() {
+        let tmp = tempdir().unwrap();
+        let desk = tmp.path().join("desktop");
+        fs::create_dir(&desk).unwrap();
+        let db = Storage::open(&tmp.path().join("data")).unwrap();
+        let roots = [desk.clone()];
+        for group in 0..8 {
+            let id = create(&db, &format!("group-{group}"), 0).unwrap();
+            let paths = (0..14)
+                .map(|i| desk.join(format!("item-{group}-{i}.lnk")))
+                .collect::<Vec<_>>();
+            for p in &paths {
+                fs::write(p, b"test").unwrap();
+            }
+            move_items(&db, &paths, Some(id)).unwrap();
+        }
+        for _ in 0..3 {
+            for leaving in [true, false] {
+                let start = std::time::Instant::now();
+                change(&db, &roots, leaving, false).unwrap();
+                println!("112 items leaving={leaving} elapsed={:?}", start.elapsed());
+                let tracked = db.tracked().unwrap();
+                assert_eq!(tracked.len(), 112);
+                for item in tracked {
+                    assert_eq!(item.original.exists(), leaving);
+                    assert_ne!(item.path.exists(), leaving);
+                }
+            }
+        }
+    }
 
     #[test]
     fn uninstalled_shortcut_is_retired_on_start_refresh_or_exit() {
@@ -593,6 +573,41 @@ mod tests {
         change(&db, &roots, false, false).unwrap();
         assert!(first.exists() && other.exists());
         assert!(db.tracked().unwrap().iter().all(|r| r.original != first));
+    }
+
+    #[test]
+    fn batch_rollback_and_recovery_cover_partial_renames() {
+        let tmp = tempdir().unwrap();
+        let desk = tmp.path().join("desktop");
+        fs::create_dir(&desk).unwrap();
+        let db = Storage::open(&tmp.path().join("data")).unwrap();
+        let id = create(&db, "test", 0).unwrap();
+        let paths = [desk.join("one.lnk"), desk.join("two.lnk")];
+        for p in &paths {
+            fs::write(p, b"fixture").unwrap();
+        }
+        move_items(&db, &paths, Some(id)).unwrap();
+        let mut rows = db.tracked().unwrap();
+        for row in &mut rows {
+            // The simulated desktop is a temporary folder. Supply the same identity
+            // that collection records on an actual Windows desktop.
+            row.key = Some(identity::key(&row.path).unwrap());
+            row.state = RETURNING;
+        }
+        let mut invalid = rows.clone();
+        invalid[1].path = desk.join("untracked");
+        assert!(db.mark_batch(&invalid).is_err());
+        assert!(db.tracked().unwrap().iter().all(|r| r.state == STORED));
+        db.mark_batch(&rows).unwrap();
+        fs::rename(&rows[0].path, &rows[0].original).unwrap();
+        drop(db);
+        let db = Storage::open(&tmp.path().join("data")).unwrap();
+        change(&db, &[desk], false, false).unwrap();
+        for row in db.tracked().unwrap() {
+            assert_eq!(row.state, STORED);
+            assert!(!row.original.exists());
+            assert_eq!(fs::read(row.path).unwrap(), b"fixture");
+        }
     }
 
     #[test]

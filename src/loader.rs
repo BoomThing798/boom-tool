@@ -72,6 +72,8 @@ impl Drop for Loader {
 }
 
 fn worker(shared: Shared) {
+    // Keep the worker's COM apartment alive across Shell calls and icon batches.
+    let _apartment = shell::Apartment::enter().ok();
     loop {
         let (path, mut indices, output) = {
             let mut state = shared.0.lock().unwrap();

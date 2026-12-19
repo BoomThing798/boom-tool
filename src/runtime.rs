@@ -77,13 +77,20 @@ impl Runtime {
     }
     pub fn tick(&mut self, w: &AppWindow, app: &mut Workspace) -> Outcome {
         self.dispatch(w, app)?;
+        if self.quitting {
+            // Keep the tray instance alive during restore but stop all scans and window creation.
+            if self.jobs.busy() {
+                return self.transfers(w, app);
+            }
+            self.boxes.clear();
+            self.pending.clear();
+            let _ = w.hide();
+            return slint::quit_event_loop().map_err(|e| e.to_string());
+        }
         if self.gesture.is_none() && !self.hovering() && !self.jobs.busy() {
             app.tick(w)?;
         }
         self.transfers(w, app)?;
-        if self.quitting && !self.jobs.busy() {
-            return self.tray_command(w, app, Action::Quit);
-        }
         let windows = self.sync(w, app);
         let services = app.plugins.tick(w, &app.db, &self.boxes);
         windows.and(services)

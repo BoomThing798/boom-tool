@@ -22,7 +22,21 @@ pub fn create() -> Result<AppWindow, String> {
     slint::BackendSelector::new()
         .backend_name("winit".into())
         .renderer_name("software".into())
-        .with_winit_window_attributes_hook(|attrs| attrs.with_transparent(DESKTOP.get()))
+        .with_winit_window_attributes_hook(|attrs| {
+            let desktop = DESKTOP.get();
+            let attrs = attrs.with_transparent(desktop);
+            #[cfg(windows)]
+            if desktop {
+                use slint::winit_030::winit::platform::windows::WindowAttributesExtWindows;
+                // An owned popup has no taskbar entry even before winit calls DeleteTab.
+                let attrs = attrs.with_active(false).with_skip_taskbar(true);
+                return match crate::tray::widget_owner() {
+                    Some(hwnd) => attrs.with_owner_window(hwnd),
+                    None => attrs,
+                };
+            }
+            attrs
+        })
         .select()
         .map_err(|e| e.to_string())?;
     let ui = AppWindow::new().map_err(|e| e.to_string())?;

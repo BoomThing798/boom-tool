@@ -12,7 +12,7 @@ use windows_sys::Win32::{
     },
 };
 
-fn valid_name(name: &OsStr) -> Result<&str, String> {
+pub(crate) fn valid_name(name: &OsStr) -> Result<&str, String> {
     let name = name.to_str().ok_or("文件名无法保存为 UTF-8")?;
     let base = name
         .split('.')
@@ -37,7 +37,7 @@ fn valid_name(name: &OsStr) -> Result<&str, String> {
     Ok(name)
 }
 
-fn check_path(path: &Path) -> Result<(), String> {
+pub(crate) fn check_path(path: &Path) -> Result<(), String> {
     let text = path.to_str().ok_or("无法保存此路径")?;
     let Some(Component::Prefix(prefix)) = path.components().next() else {
         return Err("需要完整的 Windows 路径".into());

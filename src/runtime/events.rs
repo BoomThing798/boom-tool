@@ -92,11 +92,7 @@ impl Runtime {
                     .show();
             }
             Action::Quit => {
-                if self.jobs.busy() {
-                    self.quitting = true;
-                    return Ok(());
-                }
-                slint::quit_event_loop().map_err(|e| e.to_string())?;
+                self.quitting = true;
             }
         }
         Ok(())
@@ -110,6 +106,13 @@ impl Runtime {
         }
         while let Some(cmd) = self.tray.next() {
             self.tray_command(w, app, cmd)?;
+        }
+        if self.quitting {
+            // Stop pointer capture so pending drops can finish even during a drag.
+            if let Some(start) = self.gesture.take() {
+                self.cancel_move(start)?;
+            }
+            return Ok(());
         }
         if let Some(id) = app.menu_request.take() {
             self.icon_menu(w, app, 0, id)?;

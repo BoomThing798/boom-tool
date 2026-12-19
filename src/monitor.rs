@@ -1,4 +1,5 @@
 //! 整机 CPU 使用率取相邻两次系统计数之差，内存取当前物理内存。
+mod cpu_temp;
 mod gpu;
 mod metrics;
 mod network;

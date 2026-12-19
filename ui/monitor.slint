@@ -1,31 +1,52 @@
 import { Theme, Caption } from "controls.slint";
 
 export struct Metric { label: string, value: string, detail: string, level: int, kind: int }
-export struct Usage { cpu: int, ram: int, memory: string, metrics: [Metric] }
+export struct Usage { cpu: int, ram: int, memory: string, metrics: [Metric], primary: int, temperatures: int }
 
 export component MonitorCard inherits Rectangle {
     in property <Usage> usage;
     in property <int> warning: 90;
     background: Theme.surface; border-radius: Theme.corner; clip: true;
-    private property <int> count: max(1, usage.metrics.length);
-    private property <int> columns: root.height - 44px < count * 26px && count > 2 ? 2 : 1;
-    private property <length> pitch: (root.width - 16px) / columns;
-    private property <length> step: (root.height - 44px) / ceil(count / columns);
+    private property <int> rates: max(0,usage.metrics.length - usage.primary - usage.temperatures);
+    private property <int> extras: (rates > 0 ? 1 : 0) + (usage.temperatures > 0 ? 1 : 0);
+    private property <bool> compact: root.height - 44px < (usage.primary + extras)*28px;
+    private property <int> primary-rows: compact ? ceil(usage.primary/2) : usage.primary;
+    private property <length> step: (root.height - 44px)/max(1,primary-rows + extras);
+    private property <[color]> colors: Theme.dark ?
+        [#92a5ff,#4fd4b2,#c299ff,#f6bd68,#ff83af,#5acfff,#acd96d,#ff9073] :
+        [#4057c7,#047663,#8743bc,#985b00,#bb3566,#0070a8,#4f791d,#bf4628];
     Caption { x: 16px; y: 11px; height: 22px; text: @tr("monitor" => "系统监控"); color: Theme.ink; font-weight: 700; font-size: 14px; }
     for m[i] in root.usage.metrics: row := Rectangle {
-        x: 15px + mod(i,root.columns)*root.pitch;
-        y: 37px + floor(i/root.columns)*root.step;
-        width: root.pitch - 14px; height: root.step;
-        private property <bool> gauge: root.step >= 32px && m.kind < 5;
-        private property <color> tint: m.level >= root.warning ? #ed7958 : m.kind == 1 || m.kind == 3 ? (Theme.dark ? #58cbb3 : #078575) : Theme.accent;
-        private property <length> line: (self.height - (gauge ? 29px : 19px))/2;
-        Caption { x: 0; y: parent.line; height: 19px; text: m.label; color: Theme.text; font-weight: 600; font-size: 12px; }
-        if self.width > 216px: Caption { x: 55px; y: parent.line; height: 19px; text: m.detail; color: Theme.muted; font-size: 11px; }
-        Caption { x: parent.width - self.width; width: min(103px,parent.width - 36px); y: parent.line; height: 19px;
-            horizontal-alignment: right; text: m.value; color: m.level >= root.warning ? #ed7958 : Theme.ink;
-            font-weight: 600; font-size: root.columns == 2 ? 11px : 13px; }
-        if self.gauge: Rectangle {
-            y: parent.line + 23px; height: 4px; border-radius: min(2px, Theme.small); background: Theme.line;
+        private property <bool> primary: m.kind < 4;
+        private property <bool> temp: m.kind == 4 || m.kind == 7;
+        private property <int> line-index: primary ? (root.compact ? floor(i/2) : i) :
+            root.primary-rows + (temp || root.usage.temperatures == 0 ? 0 : 1);
+        private property <int> column: primary ? (root.compact ? mod(i,2) : 0) :
+            i - root.usage.primary - (temp ? 0 : root.usage.temperatures);
+        private property <bool> split: primary ? root.compact && (column == 1 || i + 1 < root.usage.primary) :
+            (temp ? root.usage.temperatures : root.rates) == 2;
+        private property <color> tint: root.colors[m.kind];
+        private property <bool> gauge: primary && root.step >= 32px;
+        private property <length> baseline: (self.height - (gauge ? 29px : 19px))/2;
+        x: 15px + column * (root.width/2 - 4px);
+        y: 37px + line-index * root.step;
+        width: (split ? root.width/2 - 4px : root.width - 12px) - 18px;
+        height: root.step;
+        Caption {
+            x: 0; y: row.baseline; height: 19px; text: m.label;
+            color: row.primary ? Theme.text : row.tint; font-weight: 600;
+            font-size: row.temp && row.width < 125px ? 11px : 12px;
+        }
+        if row.width > 218px && m.detail != "": Caption {
+            x: 54px; y: row.baseline; height: 19px; text: m.detail; color: Theme.muted; font-size: 11px;
+        }
+        Caption {
+            x: row.width - self.width; width: row.width; y: row.baseline; height: 19px;
+            horizontal-alignment: right; text: m.value; color: row.tint;
+            font-weight: m.level >= root.warning ? 800 : 600; font-size: row.split ? 12px : 13px;
+        }
+        if row.gauge: Rectangle {
+            y: row.baseline + 23px; height: 4px; border-radius: min(2px, Theme.small); background: Theme.line;
             Rectangle {
                 x: 0; height: parent.height; width: parent.width * clamp(m.level,0,100)/100;
                 background: row.tint; border-radius: min(2px, Theme.small);

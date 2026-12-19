@@ -712,6 +712,10 @@ impl Check {
                 UI::WindowsAndMessaging::*,
             };
             let hwnd = b.layer.hwnd() as HWND;
+            let ex = unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) as u32 };
+            if ex & WS_EX_APPWINDOW != 0 || (!b.layer.embedded() && ex & WS_EX_TOOLWINDOW == 0) {
+                return Err("格子不应作为独立应用出现在任务栏".into());
+            }
             let (left, top, _, _) = b.layer.rect();
             let mut pt = POINT {
                 x: left + 30,
@@ -967,6 +971,31 @@ impl Check {
                     }
                     let _ = writeln!(file, "collection content and origin verified");
                     Self::check_clicks(w, r, app, &mut file)?;
+                    let x = r.boxes[0]
+                        .ui
+                        .window()
+                        .size()
+                        .to_logical(r.boxes[0].ui.window().scale_factor())
+                        .width
+                        - 81.;
+                    for locked in [true, false] {
+                        Self::send_pointer(w, r, app, 0, x, 21.)?;
+                        Self::send_pointer(w, r, app, 2, x, 21.)?;
+                        let b = &r.boxes[0];
+                        if b.ui.get_locked() != locked
+                            || crate::layout::load(
+                                &app.db,
+                                b.host,
+                                &crate::desktop_layer::work_areas(),
+                                b.layout,
+                            )?
+                            .locked
+                                != locked
+                        {
+                            return Err("Box header lock state mismatch".into());
+                        }
+                    }
+                    let _ = writeln!(file, "box header lock and unlock verified");
                 }
                 r.tray_command(w, app, Action::Collapse)?;
             }
@@ -1269,7 +1298,7 @@ impl Check {
                                     .map(|v| format!("{} {}", v.label, v.value))
                                     .collect::<Vec<_>>()
                             );
-                            if u.metrics.row_count() != 7 {
+                            if u.metrics.row_count() != 8 || u.temperatures != 2 || u.primary != 4 {
                                 return Err("Missing monitor metrics".into());
                             }
                             if !(0..=100).contains(&u.cpu)

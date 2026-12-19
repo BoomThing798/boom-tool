@@ -77,14 +77,14 @@ impl Drop for Child {
     }
 }
 
-struct Desktop {
+pub(crate) struct Desktop {
     view: IFolderView,
     folder: IShellFolder,
     _apartment: Apartment, // 先释放接口，再平衡本次 COM 初始化。
 }
 
 impl Desktop {
-    fn open() -> Option<Self> {
+    pub(crate) fn open() -> Option<Self> {
         unsafe {
             if CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_err() {
                 return None;
@@ -112,6 +112,11 @@ impl Desktop {
                 _apartment: apartment,
             })
         }
+    }
+
+    pub(crate) fn position(&self, path: &Path) -> Option<(i32, i32)> {
+        let (_, pt) = self.item(path)?;
+        Some((pt.x, pt.y))
     }
 
     fn manual(&self) -> bool {
@@ -144,8 +149,7 @@ impl Desktop {
 }
 
 pub fn capture(path: &Path) -> Option<(i32, i32)> {
-    let (_, pt) = Desktop::open()?.item(path)?;
-    Some((pt.x, pt.y))
+    Desktop::open()?.position(path)
 }
 
 pub fn restore(items: &[(PathBuf, (i32, i32))]) {

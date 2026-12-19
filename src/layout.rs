@@ -337,7 +337,13 @@ pub fn save(db: &Storage, id: i64, areas: &[Rect], layout: Layout) -> Result<(),
             format!("{ax},{ay},{aw},{ah},{x},{y},{w},{h}"),
         ));
     }
-    db.set_many(&keys)
+    // Opening an unchanged desktop should never flush one transaction per widget.
+    for (key, value) in &keys {
+        if db.get(key)?.as_ref() != Some(value) {
+            return db.set_many(&keys);
+        }
+    }
+    Ok(())
 }
 
 /// 只更新每个格子保存的不透明度，保持布局、锁定与单格主题。

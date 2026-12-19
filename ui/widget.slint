@@ -289,16 +289,16 @@ export component BoxWindow inherits Window {
             private property <bool> more: root.strip-width > available;
             if root.title-icon && !root.tabbed: GroupIcon { x: 16px; size: 16px; badge: root.group.badge; ink: root.group.tone; }
             label := Text {
-                visible: !root.tabbed; x: root.title-icon ? 40px : 16px; width: max(18px,min(self.preferred-width,plus.x - self.x - (root.counts && root.width > 210px ? 42px : 5px)));
+                visible: !root.tabbed; x: root.title-icon ? 40px : 16px; width: max(18px,min(self.preferred-width,plus.x - self.x - (root.counts && root.width > 255px ? 42px : 5px)));
                 font-size: 14px; font-weight: 600; color: root.ink; overflow: elide;
                 text: root.group.title;
             }
-            if root.counts && !root.tabbed && root.width > 210px: Text {
+            if root.counts && !root.tabbed && root.width > 255px: Text {
                 x: label.x + label.width + 8px; font-size: 12px; color: root.ink.with-alpha(0.74);
                 text: "" + root.group.entries.length;
             }
             drag-handle := Handle {
-                x: 0; width: plus.x - 2px; mode: 0; mouse-cursor: root.folded ? pointer : move;
+                x: 0; width: plus.x - 2px; mode: 0; mouse-cursor: root.folded ? pointer : root.locked ? default : move;
                 gesture(k,p,i) => { root.gesture(k,p,i); }
                 clicked => { if root.folded && !self.dragged {root.action("fold",-1);} }
                 double-clicked => { if !root.folded && !self.dragged {if !root.tabbed && self.mouse-x >= label.x && self.mouse-x < label.x + label.width {root.rename(root.group.id,root.group.title,label.x - 6px,label.width + 15px);} else {root.action("fold",-1);}} }
@@ -352,9 +352,15 @@ export component BoxWindow inherits Window {
             }
             plus := Control {
                 visible: root.width >= 205px;
-                x: menu.x - (root.width >= 205px ? 29px : 0px); ink: root.ink; hint: @tr("widget" => "添加标签页");
+                x: pin-lock.x - (root.width >= 205px ? 29px : 0px); ink: root.ink; hint: @tr("widget" => "添加标签页");
                 icon: @image-url("../assets/icons/plus.svg");
                 run => {root.action("add-tab",-1);}
+            }
+            pin-lock := Control {
+                x: menu.x - 29px; ink: root.locked ? Theme.accent : root.ink;
+                hint: root.locked ? @tr("widget" => "解锁位置和大小") : @tr("widget" => "锁定位置和大小");
+                icon: root.locked ? @image-url("../assets/icons/lock.svg") : @image-url("../assets/icons/unlock.svg");
+                run => {root.action("lock",-1);}
             }
             menu := Control {
                 x: parent.width - 65px; ink: root.ink; hint: @tr("widget" => "格子菜单");

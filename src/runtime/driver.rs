@@ -67,6 +67,9 @@ pub fn start(
                 }
                 report(&w, Err(error));
             }
+            if layers.quitting {
+                return false;
+            }
             if check.is_none() {
                 updater.tick(&w, layers.jobs.busy());
             }

@@ -1,11 +1,13 @@
-use super::{Meter, Usage, gpu, network};
+use super::{Meter, Usage, cpu_temp, gpu, network};
 use crate::{Metric, i18n::choose, storage::Storage, workspace::Outcome};
 use std::sync::mpsc::{self, Receiver, SyncSender};
 
 const KEY: &str = "monitor.metrics";
-const ALL: u32 = 127;
+const ALL: u32 = 255;
+const ORDER: [usize; 8] = [0, 1, 2, 3, 7, 4, 5, 6];
 #[derive(Default)]
 struct Sample {
+    cpu: Option<i32>,
     gpu: gpu::Reading,
     speed: Option<(f64, f64)>,
 }
@@ -20,9 +22,11 @@ impl Sensors {
         let (tx, response) = mpsc::channel();
         std::thread::spawn(move || {
             let gpu = (mask & 28 != 0).then(gpu::Gpu::open).flatten();
+            let mut cpu = cpu_temp::Probe::default();
             let mut net = network::Network::default();
             while rx.recv().is_ok() {
                 let sample = Sample {
+                    cpu: if mask & 128 != 0 { cpu.sample() } else { None },
                     gpu: gpu.as_ref().map(|g| g.read(mask)).unwrap_or_default(),
                     speed: if mask & 96 != 0 { net.sample() } else { None },
                 };
@@ -38,7 +42,7 @@ impl Sensors {
         }
     }
 }
-fn labels() -> [&'static str; 7] {
+fn labels() -> [&'static str; 8] {
     [
         "CPU",
         choose("内存", "RAM"),
@@ -47,6 +51,7 @@ fn labels() -> [&'static str; 7] {
         choose("GPU 温度", "GPU temp"),
         choose("下载速度", "Download"),
         choose("上传速度", "Upload"),
+        choose("CPU 温度", "CPU temp"),
     ]
 }
 impl Meter {
@@ -61,10 +66,10 @@ impl Meter {
         })
     }
     pub fn menu(&self) -> Vec<(u32, String, bool)> {
-        labels()
+        let labels = labels();
+        ORDER
             .into_iter()
-            .enumerate()
-            .map(|(i, label)| (1 << i, label.into(), self.mask & (1 << i) != 0))
+            .map(|i| (1 << i, labels[i].into(), self.mask & (1 << i) != 0))
             .collect()
     }
     pub fn toggle(&mut self, db: &Storage, bit: u32) -> Outcome {
@@ -96,7 +101,11 @@ impl Meter {
             &empty
         };
         let mut rows = Vec::new();
-        for (i, name) in labels().into_iter().enumerate() {
+        let names = labels();
+        usage.primary = (self.mask & 15).count_ones() as i32;
+        usage.temperatures = (self.mask & 144).count_ones() as i32;
+        for i in ORDER {
+            let name = names[i];
             if self.mask & (1 << i) == 0 {
                 continue;
             }
@@ -121,8 +130,13 @@ impl Meter {
                         );
                     }
                 }
+                7 => {
+                    label = choose("CPU 温度", "CPU temp");
+                    value = data.cpu.map(|n| format!("{n} °C"));
+                    level = data.cpu.unwrap_or(-1);
+                }
                 4 => {
-                    label = choose("GPU 温度", "GPU °C");
+                    label = choose("GPU 温度", "GPU temp");
                     value = data.gpu.temperature.map(|n| format!("{n} °C"));
                     level = data.gpu.temperature.map_or(-1, |n| n as i32);
                 }
@@ -152,7 +166,7 @@ fn metric_choices_survive_restart() {
     let tmp = tempfile::tempdir().unwrap();
     let db = Storage::open(tmp.path()).unwrap();
     let mut m = Meter::load(&db).unwrap();
-    for bit in [1, 2, 4, 8, 16, 32] {
+    for bit in [1, 2, 4, 8, 16, 32, 128] {
         m.toggle(&db, bit).unwrap();
     }
     assert!(m.toggle(&db, 64).is_err());

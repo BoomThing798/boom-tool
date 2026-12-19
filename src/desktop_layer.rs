@@ -262,8 +262,7 @@ mod native {
         hwnd: HWND,
         host: HWND,
         shell: HWND,
-        style: u32,
-        extended: u32,
+        placed: Cell<bool>,
         region: Cell<Option<(i32, i32, i32)>>,
         pub topmost: bool,
     }
@@ -300,21 +299,22 @@ mod native {
                 return Err("桌面分组需要 Win32 窗口".into());
             };
             let hwnd = win.hwnd.get() as HWND;
-            if !owned(hwnd) || unsafe { !GetWindow(hwnd, GW_OWNER).is_null() } {
+            let owner = unsafe { GetWindow(hwnd, GW_OWNER) };
+            if !owned(hwnd)
+                || (!owner.is_null() && Some(owner as isize) != crate::tray::widget_owner())
+            {
                 return Err("仅允许操作本应用独立创建的分组窗口".into());
             }
             let style = unsafe { GetWindowLongW(hwnd, GWL_STYLE) as u32 };
             if style & (WS_CHILD | WS_MAXIMIZE | WS_MINIMIZE) != 0 || window.is_fullscreen() {
                 return Err("分组需要独立的普通小窗口".into());
             }
-            let initial = screen_rect(hwnd)?;
             let extended = unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) as u32 };
             let mut layer = Self {
                 hwnd,
                 host: null_mut(),
                 shell: unsafe { GetShellWindow() },
-                style,
-                extended,
+                placed: Cell::new(false),
                 region: Cell::default(),
                 topmost,
             };
@@ -331,7 +331,17 @@ mod native {
                     | WS_EX_CLIENTEDGE
                     | WS_EX_DLGMODALFRAME
                     | WS_EX_TOOLWINDOW);
-            set_style(hwnd, GWL_EXSTYLE, ext)?;
+            // Keep taskbar exclusion continuous while switching from a tray-owned
+            // popup to an Explorer child or an independent topmost tool window.
+            set_style(hwnd, GWL_EXSTYLE, ext | WS_EX_TOOLWINDOW)?;
+            if !owner.is_null() {
+                unsafe {
+                    SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, 0);
+                    if !GetWindow(hwnd, GW_OWNER).is_null() {
+                        return Err(error("解除格子临时所属窗口"));
+                    }
+                }
+            }
             if !topmost && let Some(view) = desktop_view() {
                 // 严格复核两个已创建窗口的 DPI 模式，避免跨进程 SetParent 重置进程 DPI。
                 let a = unsafe { GetWindowDpiAwarenessContext(hwnd) };
@@ -348,14 +358,10 @@ mod native {
                 }
             }
             if !layer.embedded() {
-                set_style(hwnd, GWL_EXSTYLE, ext | WS_EX_TOOLWINDOW)?;
                 set_style(hwnd, GWL_STYLE, basic | WS_POPUP)?;
             }
 
-            layer.set_opacity(91);
-            // 首次定位时格子尚未读取用户设置，由第一次 set_rect 应用实际半径。
-            layer.place(initial, true, 0)?;
-            window.request_redraw();
+            // The first real layout applies frame, Z order and opacity together.
             Ok(layer)
         }
 
@@ -409,7 +415,7 @@ mod native {
             height: i32,
             radius: i32,
         ) -> Result<(), String> {
-            self.place((x, y, width, height), false, radius)
+            self.place((x, y, width, height), !self.placed.get(), radius)
         }
 
         fn place(&self, (x, y, w, h): Bounds, first: bool, radius: i32) -> Result<(), String> {
@@ -439,6 +445,7 @@ mod native {
                     return Err(error("调整分组位置"));
                 }
 
+                self.placed.set(true);
                 // 跨屏定位后取新 DPI，折叠状态直接以当前窗口高度限幅。
                 self.clip(w, h, diameter(radius, GetDpiForWindow(self.hwnd), w, h))
             })
@@ -535,27 +542,8 @@ mod native {
             }
             unsafe {
                 RemoveWindowSubclass(self.hwnd, Some(box_frame), BOX_FRAME);
-                let visible = GetWindowLongW(self.hwnd, GWL_STYLE) as u32 & WS_VISIBLE;
-                if self.region.get().is_some() {
-                    SetWindowRgn(self.hwnd, null_mut(), 0);
-                }
-                if self.embedded() && GetParent(self.hwnd) == self.host {
-                    SetParent(self.hwnd, null_mut());
-                    if GetParent(self.hwnd) == self.host {
-                        return;
-                    }
-                }
-                let _ = set_style(self.hwnd, GWL_STYLE, (self.style & !WS_VISIBLE) | visible);
-                let _ = set_style(self.hwnd, GWL_EXSTYLE, self.extended);
-                SetWindowPos(
-                    self.hwnd,
-                    null_mut(),
-                    0,
-                    0,
-                    0,
-                    0,
-                    SWP_NOZORDER | SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED,
-                );
+                // This HWND belongs exclusively to a retiring BoxWindow. Winit
+                // destroys it; reparenting to the desktop would repaint it twice.
             }
         }
     }
