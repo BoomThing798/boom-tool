@@ -1237,3 +1237,7 @@ msgstr "Auto-hide at edges"
 msgctxt "settings"
 msgid "移开鼠标后隐藏，悬停在边缘展开"
 msgstr "Hover over the edge to reveal the box"
+
+msgctxt "widget"
+msgid "监控显示项"
+msgstr "Visible metrics"

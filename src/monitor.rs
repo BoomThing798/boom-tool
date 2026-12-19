@@ -1,5 +1,9 @@
 //! 整机 CPU 使用率取相邻两次系统计数之差，内存取当前物理内存。
+mod gpu;
+mod metrics;
+mod network;
 use crate::{AppWindow, Usage};
+use metrics::Sensors;
 use std::time::{Duration, Instant};
 use windows_sys::Win32::{
     Foundation::FILETIME,
@@ -28,13 +32,17 @@ fn percent((idle, total): (u64, u64), (next_idle, next_total): (u64, u64)) -> Op
 
 #[derive(Default)]
 pub struct Meter {
+    mask: u32,
+    sensors: Option<Sensors>,
     last: Option<(u64, u64)>,
     next: Option<Instant>,
 }
 impl Meter {
     pub fn sample(&mut self, w: &AppWindow) -> bool {
         if !w.get_options().monitor {
-            *self = Self::default();
+            self.sensors = None;
+            self.last = None;
+            self.next = None;
             return false;
         }
         let now = Instant::now();
@@ -53,6 +61,7 @@ impl Meter {
             cpu,
             ram: -1,
             memory: "".into(),
+            ..Default::default()
         };
         let mut mem = MEMORYSTATUSEX {
             dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
@@ -69,6 +78,7 @@ impl Meter {
             )
             .into();
         }
+        self.populate(&mut usage);
         w.set_usage(usage);
         true
     }

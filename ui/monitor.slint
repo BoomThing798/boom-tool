@@ -1,33 +1,36 @@
 import { Theme, Caption } from "controls.slint";
 
-export struct Usage { cpu: int, ram: int, memory: string }
-
-component Gauge inherits Rectangle {
-    in property <string> label;
-    in property <int> amount;
-    in property <string> detail;
-    in property <color> tint;
-    height: 35px;
-    Caption { x: 0; y: 0; height: 21px; text: root.label; color: Theme.text; font-weight: 600; }
-    Caption { x: 60px; y: 0; height: 21px; text: root.detail; color: Theme.muted; font-size: 12px; }
-    Caption { x: parent.width - 60px; width: 60px; y: 0; height: 21px; horizontal-alignment: right;
-        text: root.amount < 0 ? "—" : root.amount + "%"; color: Theme.ink; font-weight: 700; font-size: 15px; }
-    Rectangle {
-        y: 26px; height: 5px; border-radius: min(3px, Theme.small); background: Theme.line;
-        Rectangle {
-            x: 0; height: parent.height; width: parent.width * clamp(root.amount, 0, 100) / 100;
-            background: root.tint; border-radius: min(3px, Theme.small);
-            animate width { duration: 220ms; easing: ease-out; }
-        }
-    }
-}
+export struct Metric { label: string, value: string, detail: string, level: int, kind: int }
+export struct Usage { cpu: int, ram: int, memory: string, metrics: [Metric] }
 
 export component MonitorCard inherits Rectangle {
     in property <Usage> usage;
-    in property <int> warning:90;
-    background: Theme.surface; border-radius: Theme.corner;
-    Caption { x: 17px; y: 11px; height: 22px; text: @tr("monitor" => "系统监控"); color: Theme.ink; font-weight: 700; font-size: 14px; }
-    Gauge { x: 17px; y: 37px + (parent.height - 120px)*0.25; width: parent.width - 34px; label: "CPU"; amount: root.usage.cpu; tint: root.usage.cpu >= root.warning ? #ed7958 : Theme.accent; }
-    Gauge { x: 17px; y: 78px + (parent.height - 120px)*0.65; width: parent.width - 34px; label: @tr("monitor" => "内存"); amount: root.usage.ram;
-        detail: root.usage.memory; tint: root.usage.ram >= root.warning ? #ed7958 : Theme.dark ? #58cbb3 : #078575; }
+    in property <int> warning: 90;
+    background: Theme.surface; border-radius: Theme.corner; clip: true;
+    private property <int> count: max(1, usage.metrics.length);
+    private property <int> columns: root.height - 44px < count * 26px && count > 2 ? 2 : 1;
+    private property <length> pitch: (root.width - 16px) / columns;
+    private property <length> step: (root.height - 44px) / ceil(count / columns);
+    Caption { x: 16px; y: 11px; height: 22px; text: @tr("monitor" => "系统监控"); color: Theme.ink; font-weight: 700; font-size: 14px; }
+    for m[i] in root.usage.metrics: row := Rectangle {
+        x: 15px + mod(i,root.columns)*root.pitch;
+        y: 37px + floor(i/root.columns)*root.step;
+        width: root.pitch - 14px; height: root.step;
+        private property <bool> gauge: root.step >= 32px && m.kind < 5;
+        private property <color> tint: m.level >= root.warning ? #ed7958 : m.kind == 1 || m.kind == 3 ? (Theme.dark ? #58cbb3 : #078575) : Theme.accent;
+        private property <length> line: (self.height - (gauge ? 29px : 19px))/2;
+        Caption { x: 0; y: parent.line; height: 19px; text: m.label; color: Theme.text; font-weight: 600; font-size: 12px; }
+        if self.width > 216px: Caption { x: 55px; y: parent.line; height: 19px; text: m.detail; color: Theme.muted; font-size: 11px; }
+        Caption { x: parent.width - self.width; width: min(103px,parent.width - 36px); y: parent.line; height: 19px;
+            horizontal-alignment: right; text: m.value; color: m.level >= root.warning ? #ed7958 : Theme.ink;
+            font-weight: 600; font-size: root.columns == 2 ? 11px : 13px; }
+        if self.gauge: Rectangle {
+            y: parent.line + 23px; height: 4px; border-radius: min(2px, Theme.small); background: Theme.line;
+            Rectangle {
+                x: 0; height: parent.height; width: parent.width * clamp(m.level,0,100)/100;
+                background: row.tint; border-radius: min(2px, Theme.small);
+                animate width { duration: 220ms; easing: ease-out; }
+            }
+        }
+    }
 }

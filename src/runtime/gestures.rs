@@ -12,6 +12,7 @@ impl Runtime {
     }
 
     pub(super) fn cancel_move(&mut self, start: Gesture) -> Outcome {
+        self.guides = Default::default();
         self.clear_merge();
         self.gesture = None;
         if let Some(b) = self.boxes.iter_mut().find(|b| b.id == start.group) {
@@ -76,6 +77,9 @@ impl Runtime {
         else {
             return Ok(());
         };
+        if phase != 1 {
+            self.guides = Default::default();
+        }
         let Some(i) = self.boxes.iter().position(|b| b.id == group) else {
             return Ok(());
         };
@@ -181,6 +185,9 @@ impl Runtime {
             return Ok(());
         }
         if kind == 2 {
+            if phase == 1 && !app.picks.contains(&(item as usize)) {
+                app.pick(Some(item as usize));
+            }
             let b = &self.boxes[i];
             if b.ui.get_mapped()
                 || app
@@ -233,6 +240,7 @@ impl Runtime {
                     return Ok(());
                 }
                 let slot = b.ui.get_drop_slot() as usize;
+                let ids = app.drag_items(group, item as usize);
                 if b.ui.get_preview_tab() >= 0 {
                     let tab = pages.row_data(b.ui.get_preview_tab() as usize);
                     b.ui.invoke_preview(-1, false);
@@ -250,15 +258,31 @@ impl Runtime {
                     if tabs.host(dest) != b.host || !app.cat.pinned.contains(&dest) {
                         return Ok(());
                     }
-                    let path = &app.cat.entries[item as usize].path;
-                    let result = collection::move_to_tab(&app.db, path, dest).and_then(|to| {
-                        app.cat.insert_moved(&app.db, dest, &to, slot)?;
+                    let result = (|| {
+                        let paths = ids
+                            .iter()
+                            .map(|&i| app.cat.entries[i].path.clone())
+                            .collect::<Vec<_>>();
+                        if paths.len() == 1 {
+                            let to = collection::move_to_tab(&app.db, &paths[0], dest)?;
+                            app.cat.insert_moved(&app.db, dest, &to, slot)?;
+                        } else {
+                            let checked = paths
+                                .into_iter()
+                                .map(|p| crate::identity::key(&p).map(|key| (p, key)))
+                                .collect::<Result<Vec<_>, _>>()?;
+                            let moved = collection::collect_checked(&app.db, checked, dest)?
+                                .into_iter()
+                                .map(|(_, to)| to)
+                                .collect::<Vec<_>>();
+                            app.cat.insert_batch(&app.db, dest, &moved, slot)?;
+                        }
                         tabs.select(dest);
                         tabs.save(&app.db)?;
-                        Ok(1)
-                    });
+                        Ok(ids.len())
+                    })();
                     app.finish_move(w, result, false)?;
-                } else if app.cat.reorder(&app.db, group, item as usize, slot)? {
+                } else if app.cat.reorder_many(&app.db, group, &ids, slot)? {
                     app.render(w);
                 }
                 return Ok(());
@@ -269,16 +293,20 @@ impl Runtime {
             b.ui.set_drag_index(-1);
             let hit = widgets::over(&self.boxes, (x, y), group);
             if phase == 2 {
-                if let Some(dest) = hit
-                    && let Some(e) = app.cat.entries.get(item as usize)
-                {
-                    self.jobs.move_icon(dest, &e.path, None)?;
-                } else if let Some(point) = native::desktop_drop((x, y)) {
-                    self.jobs.move_icon(
-                        group,
-                        &app.cat.entries[item as usize].path,
-                        Some(point),
-                    )?;
+                let ids = app.drag_items(group, item as usize);
+                if let Some(dest) = hit {
+                    let paths = ids
+                        .iter()
+                        .map(|&i| app.cat.entries[i].path.clone())
+                        .collect::<Vec<_>>();
+                    self.jobs.move_group(dest, &paths)?;
+                } else if let Some((px, py)) = native::desktop_drop((x, y)) {
+                    for (n, i) in ids.into_iter().enumerate() {
+                        let pos = (px + (n as i32 % 4) * 90, py + (n as i32 / 4) * 100);
+                        let (x, y, _, _) = layout::fit((pos.0, pos.1, 80, 90), &self.areas);
+                        self.jobs
+                            .move_icon(group, &app.cat.entries[i].path, Some((x, y)))?;
+                    }
                 }
             } else {
                 self.target = hit;
@@ -308,12 +336,14 @@ impl Runtime {
                 .collect::<Vec<_>>();
             let next = (left + dx, top + dy, width, self.boxes[i].visible_rect().3);
             if w.get_options().snap {
-                layout::snap(
-                    next,
-                    &self.areas,
-                    &others,
-                    layout::spacing(self.boxes[i].ui.window().scale_factor()),
-                )
+                let gap = layout::spacing(self.boxes[i].ui.window().scale_factor());
+                let snapped = layout::snap(next, &self.areas, &others, gap);
+                if phase == 1 && self.merging.is_none() {
+                    self.guides.update(snapped, &self.areas, &others, gap);
+                } else {
+                    self.guides = Default::default();
+                }
+                snapped
             } else {
                 next
             }

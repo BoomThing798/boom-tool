@@ -64,7 +64,8 @@ component EntryCell inherits Rectangle {
     callback action(string,int);
     callback gesture(int,int,int);
     border-radius: Theme.small;
-    background: root.data.picked ? Theme.accent.with-alpha(0.24) : hit.has-hover ? ink.with-alpha(0.13) : list ? ink.with-alpha(0.045) : transparent;
+    in property <bool> marked;
+    background: root.marked || root.data.picked ? Theme.accent.with-alpha(0.24) : hit.has-hover ? ink.with-alpha(0.13) : list ? ink.with-alpha(0.045) : transparent;
     in property <bool> concealed;
     opacity: concealed ? 0 : hit.pressed ? 0.65 : 1;
     pic := Rectangle {
@@ -94,6 +95,7 @@ component EntryCell inherits Rectangle {
     }
     if root.data.starred: Glyph { x: parent.width - 17px; y: root.list ? (parent.height - 12px)/2 : 3px; size: 12px; source: @image-url("../assets/icons/filled.svg"); colorize: #ffca60; }
     hit := Handle {
+        x: 3px; y: 3px; width: max(1px,parent.width - 6px); height: max(1px,parent.height - 6px);
         mouse-cursor: pointer; mode: 2; index: root.index;
         gesture(kind,phase,id) => { root.gesture(kind,phase,id); }
         clicked => { if !self.dragged {root.action("pick",root.index);} }
@@ -150,6 +152,8 @@ export component BoxWindow inherits Window {
     private property <length> icon-size: 30px + scale * 6px;
     in property <bool> native-preview;
     in property <image> backdrop;
+    callback marquee(int,int,int,int,int);
+    in property <int> selected-count;
     in property <int> drag-origin: -1;
     in property <bool> settled: false;
     in property <int> edge: 0;
@@ -261,6 +265,8 @@ export component BoxWindow inherits Window {
     if root.group.id == -1: MonitorCard {
         usage: root.usage;warning:root.warning;
         Handle { enabled: !root.locked; mode: 0; mouse-cursor: move; gesture(k,p,i) => {root.gesture(k,p,i);} }
+        Control { x: parent.width - 103px; y: 9px; ink: Theme.muted; hint: @tr("widget" => "监控显示项");
+            icon: @image-url("../assets/icons/settings.svg"); run => {root.action("metrics",-1);} }
         Control { x: parent.width - 37px; y: 8px; ink: Theme.muted; hint: @tr("widget" => "隐藏系统监控");
             icon: @image-url("../assets/icons/close.svg"); run => {root.action("hide",-1);} }
     }
@@ -371,12 +377,34 @@ export component BoxWindow inherits Window {
                 private property <int> columns: root.cols;
                 private property <length> pitch: root.cell;
                 private property <length> stride: root.step;
-                TouchArea {
-                    clicked => {root.action("pick",-1);}
-                    pointer-event(e) => {if e.kind == PointerEventKind.down && e.button == PointerEventButton.right {root.action("menu",-1);}}
+                band := TouchArea {
+                    private property <bool> tracking;
+                    out property <bool> active: tracking && abs(self.mouse-x - self.pressed-x) + abs(self.mouse-y - self.pressed-y) >= 4px;
+                    out property <length> left: min(self.mouse-x,self.pressed-x);
+                    out property <length> top: min(self.mouse-y,self.pressed-y);
+                    out property <length> right: max(self.mouse-x,self.pressed-x);
+                    out property <length> bottom: max(self.mouse-y,self.pressed-y);
+                    pointer-event(e) => {
+                        if e.kind == PointerEventKind.down && e.button == PointerEventButton.right {root.action("menu",-1);}
+                        if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+                            self.tracking = !root.mapped;
+                            root.action("pick",-1);
+                        }
+                        if e.kind == PointerEventKind.up && e.button == PointerEventButton.left {
+                            if self.active {
+                                root.marquee(canvas.columns,
+                                    max(0,floor((self.left + 4px)/canvas.pitch)), min(canvas.columns - 1,floor((self.right - 4px)/canvas.pitch)),
+                                    max(0,floor((self.top + 3px)/canvas.stride)),floor((self.bottom - 3px)/canvas.stride));
+                            }
+                            self.tracking = false;
+                        }
+                        if e.kind == PointerEventKind.cancel {self.tracking = false;}
+                    }
                 }
                 for id[i] in root.group.entries: EntryCell {
-                    concealed: root.previewing || root.drag-index == id;
+                    marked: band.active && band.left < self.x + self.width - 3px && band.right >= self.x + 3px &&
+                        band.top < self.y + self.height - 3px && band.bottom >= self.y + 3px;
+                    concealed: root.previewing || root.drag-index == id || (root.drag-index >= 0 && root.selected-count > 1 && self.data.picked);
                     private property <int> place: root.drag-index < 0 || root.previewing || root.drag-origin < 0 ? i :
                         i >= root.drop-slot && i < root.drag-origin ? i + 1 :
                         i > root.drag-origin && i < root.drop-slot ? i - 1 : i;
@@ -387,6 +415,10 @@ export component BoxWindow inherits Window {
                     icon-size: root.icon-size; text-size: root.text-size;
                     action(op,idx) => {root.action(op,idx);}
                     gesture(k,p,idx) => {root.gesture(k,p,idx);}
+                }
+                if band.active: Rectangle {
+                    x: band.left; y: band.top; width: band.right - band.left; height: band.bottom - band.top;
+                    background: Theme.accent.with-alpha(0.14); border-width: 1px; border-color: Theme.accent; border-radius: 3px;
                 }
                 if root.previewing: Rectangle {
                     for id[i] in root.shown.entries: EntryCell {
@@ -433,6 +465,11 @@ export component BoxWindow inherits Window {
             y: parent.height - 45px; height: 31px; width: min(235px,parent.width - 27px);
             border-radius: Theme.small; background: Theme.ink;
             Text { width: parent.width - 12px; text: root.previewing || root.highlight ? @tr("widget" => "松开即可收纳") : root.collecting ? @tr("widget" => "正在收纳…") : root.toast; color: Theme.surface; horizontal-alignment: center; font-size: 12px; overflow: elide; }
+        }
+        if root.selected-count > 1: Rectangle {
+            x: parent.width - self.width - 14px; y: parent.height - 30px; width: 42px; height: 21px;
+            background: Theme.accent; border-radius: 10px;
+            Text { text: "× " + root.selected-count; font-size: 12px; color: Theme.on-accent; horizontal-alignment: center; }
         }
         if !root.native-preview && root.drag-index >= 0 && root.drag-index < root.icons.length: Image {
             x: root.drag-x + 7px; y: root.drag-y + 7px; width: 31px; height: 31px;

@@ -21,7 +21,7 @@ pub struct Plugins {
     available: Vec<Package>,
     checking: Option<mpsc::Receiver<Result<Vec<u8>, ()>>>,
     next: Instant,
-    meter: crate::monitor::Meter,
+    pub(crate) meter: crate::monitor::Meter,
     reminders: crate::todo::Reminders,
     clipboard: crate::clipboard::History,
 }
@@ -53,7 +53,7 @@ impl Plugins {
             available,
             checking: None,
             next: Instant::now(),
-            meter: Default::default(),
+            meter: crate::monitor::Meter::load(db)?,
             reminders: Default::default(),
             clipboard: Default::default(),
         })

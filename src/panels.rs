@@ -18,7 +18,7 @@ pub fn size(id: i64, rect: Rect, scale: f32, areas: &[Rect], fresh: bool) -> Rec
     let (min_w, min_h) = minimum(id);
     let px = |n: i32| (n as f32 * scale).round() as i32;
     let (width, height) = match id {
-        monitor::ID if fresh => (px(300), px(138)),
+        monitor::ID if fresh => (px(300), px(292)),
         todo::ID if fresh => (px(375), px(365)),
         -3 if fresh => (px(375), px(360)),
         n if n < 0 && fresh => (px(300), px(180)),

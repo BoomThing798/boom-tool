@@ -144,6 +144,13 @@ impl Jobs {
         });
         Ok(true)
     }
+    pub fn move_group(&self, id: i64, paths: &[PathBuf]) -> Result<(), String> {
+        let items = paths
+            .iter()
+            .map(|p| identity::key(p).map(|key| (p.clone(), key)))
+            .collect::<Result<Vec<_>, _>>()?;
+        self.enqueue(id, Work::Collect(items), false)
+    }
     pub fn move_icon(
         &self,
         id: i64,
@@ -159,13 +166,16 @@ impl Jobs {
             },
             None => Work::Collect(vec![(path.to_owned(), key)]),
         };
+        self.enqueue(id, work, desktop.is_some())
+    }
+    fn enqueue(&self, id: i64, work: Work, outbound: bool) -> Result<(), String> {
         let (done, result) = mpsc::channel();
         self.sender
             .send(Job { id, work, done })
             .map_err(|_| "移动线程不可用")?;
         self.pending.borrow_mut().push_back(Pending {
             id,
-            outbound: desktop.is_some(),
+            outbound,
             operation: None,
             result,
         });

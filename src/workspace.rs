@@ -45,6 +45,7 @@ pub struct Workspace {
     pub context: Option<usize>,
     pub menu_request: Option<usize>,
     pub picked: Option<usize>,
+    pub picks: Vec<usize>,
     pub icons: Rc<VecModel<IconData>>,
     pub last_open: Option<(usize, Instant)>,
     loader: Loader,
@@ -100,6 +101,7 @@ impl Workspace {
             context: None,
             menu_request: None,
             picked: None,
+            picks: Vec::new(),
             last_open: None,
             loader: Loader::new(),
             next_scan: now + preferences::period(&w.get_options()),
@@ -132,6 +134,7 @@ impl Workspace {
         let extensions = w.get_options().extensions;
         self.context = None;
         self.picked = None;
+        self.picks.clear();
         self.menu_request = None;
         self.cat.selected.clear();
         w.set_multi(false);
@@ -326,15 +329,37 @@ impl Workspace {
         }
     }
 
+    pub fn drag_items(&self, group: i64, item: usize) -> Vec<usize> {
+        if self.picks.len() < 2 || !self.picks.contains(&item) {
+            return vec![item];
+        }
+        let picked = self
+            .picks
+            .iter()
+            .copied()
+            .collect::<std::collections::HashSet<_>>();
+        self.cat
+            .ordered(group)
+            .into_iter()
+            .filter(|i| picked.contains(i))
+            .collect()
+    }
+
     pub fn pick(&mut self, next: Option<usize>) {
-        if self.picked == next {
+        self.pick_many(next.into_iter().collect());
+    }
+    pub fn pick_many(&mut self, ids: Vec<usize>) {
+        if self.picks == ids {
             return;
         }
-        let previous = std::mem::replace(&mut self.picked, next);
-        for index in [previous, next].into_iter().flatten() {
-            if let Some(mut row) = self.icons.row_data(index) {
-                row.picked = next == Some(index);
-                self.icons.set_row_data(index, row);
+        self.picked = ids.first().copied();
+        let old = std::mem::replace(&mut self.picks, ids);
+        for (indices, on) in [(&old, false), (&self.picks, true)] {
+            for &index in indices {
+                if let Some(mut row) = self.icons.row_data(index) {
+                    row.picked = on;
+                    self.icons.set_row_data(index, row);
+                }
             }
         }
     }

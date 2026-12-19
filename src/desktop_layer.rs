@@ -265,6 +265,7 @@ mod native {
         style: u32,
         extended: u32,
         region: Cell<Option<(i32, i32, i32)>>,
+        pub topmost: bool,
     }
 
     // 格子的整个 HWND 都是 Slint 客户区。桌面宿主切换激活状态或更新
@@ -290,7 +291,7 @@ mod native {
     }
 
     impl Layer {
-        pub fn attach(window: &slint::Window) -> Result<Self, String> {
+        pub fn attach(window: &slint::Window, topmost: bool) -> Result<Self, String> {
             let handle = window.window_handle();
             let raw = handle
                 .window_handle()
@@ -315,6 +316,7 @@ mod native {
                 style,
                 extended,
                 region: Cell::default(),
+                topmost,
             };
             if unsafe { SetWindowSubclass(hwnd, Some(box_frame), BOX_FRAME, 0) } == 0 {
                 return Err(error("设置格子无边框模式"));
@@ -330,7 +332,7 @@ mod native {
                     | WS_EX_DLGMODALFRAME
                     | WS_EX_TOOLWINDOW);
             set_style(hwnd, GWL_EXSTYLE, ext)?;
-            if let Some(view) = desktop_view() {
+            if !topmost && let Some(view) = desktop_view() {
                 // 严格复核两个已创建窗口的 DPI 模式，避免跨进程 SetParent 重置进程 DPI。
                 let a = unsafe { GetWindowDpiAwarenessContext(hwnd) };
                 let b = unsafe { GetWindowDpiAwarenessContext(view) };
@@ -421,6 +423,8 @@ mod native {
                         return Err("桌面图标层已更换，请重新打开分组".into());
                     }
                     HWND_TOP
+                } else if self.topmost {
+                    HWND_TOPMOST
                 } else {
                     HWND_BOTTOM
                 };
@@ -490,7 +494,9 @@ mod native {
             }
             unsafe {
                 let mut after = HWND_TOP;
-                if !self.embedded() {
+                if self.topmost {
+                    after = HWND_TOPMOST;
+                } else if !self.embedded() {
                     // 只跨过本应用相邻的工具窗，不盖住排在它们前面的其他程序。
                     let first = GetWindow(self.hwnd, GW_HWNDPREV);
                     after = first;

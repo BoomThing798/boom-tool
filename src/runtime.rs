@@ -14,6 +14,7 @@ mod commands;
 pub mod driver;
 mod events;
 mod gestures;
+mod guides;
 mod transfers;
 mod windows;
 
@@ -27,6 +28,7 @@ pub struct Runtime {
     deferred: Option<Action>,
     areas: Vec<Rect>,
     gesture: Option<Gesture>,
+    guides: guides::Guides,
     merging: Option<(i64, Instant)>,
     next_tab_scroll: Instant,
     target: Option<i64>,
@@ -50,6 +52,7 @@ impl Runtime {
             deferred: None,
             areas,
             gesture: None,
+            guides: Default::default(),
             merging: None,
             next_tab_scroll: Instant::now(),
             target: None,

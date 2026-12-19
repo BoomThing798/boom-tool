@@ -20,6 +20,7 @@ pub type Queue = Rc<RefCell<VecDeque<Event>>>;
 pub type Point = (i32, i32);
 pub enum Event {
     Action(i64, String, i32),
+    Marquee(i64, Vec<usize>),
     Pointer {
         group: i64,
         kind: i32,
@@ -130,7 +131,8 @@ impl Widget {
         others: &[Rect],
     ) -> Result<Self, String> {
         let id = g.id as i64;
-        let layer = Layer::attach(ui.window()).inspect_err(|_| {
+        let topmost = db.get(&format!("grid.{host}.topmost"))?.as_deref() == Some("1");
+        let layer = Layer::attach(ui.window(), topmost).inspect_err(|_| {
             let _ = ui.hide();
         })?;
         let scale = ui.window().scale_factor();
@@ -207,6 +209,28 @@ impl Widget {
         if let Some(e) = error {
             self.toast(format!("拖放不可用，{e}"));
         }
+        let q = queue.clone();
+        let weak = self.ui.as_weak();
+        self.ui
+            .on_marquee(move |columns, left, right, top, bottom| {
+                let Some(ui) = weak.upgrade() else { return };
+                if columns < 1 || ui.get_mapped() {
+                    return;
+                }
+                let ids = ui
+                    .get_group()
+                    .entries
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, key)| {
+                        let index = i as i32;
+                        ((left..=right).contains(&(index % columns))
+                            && (top..=bottom).contains(&(index / columns)))
+                        .then_some(key as usize)
+                    })
+                    .collect();
+                enqueue(&q, Event::Marquee(id, ids));
+            });
         let q = queue.clone();
         self.ui.on_action(move |cmd, item| {
             enqueue(&q, Event::Action(id, cmd.to_string(), item));

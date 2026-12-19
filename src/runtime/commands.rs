@@ -204,11 +204,28 @@ impl Runtime {
                 return Ok(());
             }
             "open" => return app.launch(w, item as usize, false),
+            "topmost" if id > 0 => {
+                app.db.set(
+                    &format!("grid.{}.topmost", b.host),
+                    if b.layer.topmost { "0" } else { "1" },
+                )?;
+                // Recreate only this host. A child of Explorer cannot be a topmost window.
+                self.boxes.remove(index);
+                w.set_revision(w.get_revision().wrapping_add(1));
+                return Ok(());
+            }
             "pick" => {
                 app.pick((item >= 0).then_some(item as usize));
                 return Ok(());
             }
             "item" => return self.icon_menu(w, app, id, item as usize),
+            "metrics" if id == crate::monitor::ID => {
+                let meter = &mut app.plugins.meter;
+                if let Some(bit) = self.tray.popup(&meter.menu()) {
+                    meter.toggle(&app.db, bit)?;
+                }
+                return Ok(());
+            }
             "lock" if id < 0 => b.layout.locked = !b.layout.locked,
             cmd if id < 0
                 && (cmd == "hide" || cmd == "plugin-click" || cmd.starts_with("clip-")) =>
@@ -261,6 +278,11 @@ impl Runtime {
                         3,
                         crate::i18n::choose("锁定位置和大小", "Lock position and size").into(),
                         b.layout.locked,
+                    ),
+                    (
+                        20,
+                        crate::i18n::choose("格子置顶", "Always on top").into(),
+                        b.layer.topmost,
                     ),
                     (0, String::new(), false),
                     (
@@ -376,6 +398,7 @@ impl Runtime {
                     );
                 }
                 match self.tray.popup(&rows) {
+                    Some(20) => return self.action(w, app, id, "topmost", -1),
                     Some(19) => return self.action(w, app, id, "undo-merge", -1),
                     Some(16) => return self.action(w, app, id, "add-tab", -1),
                     Some(17) => return self.action(w, app, id, "detach-tab", -1),

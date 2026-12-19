@@ -34,6 +34,28 @@ pub struct Section {
     pub ids: Vec<usize>,
 }
 
+fn batch_order(ids: &[usize], items: &[usize], slot: usize) -> Vec<usize> {
+    let set = items
+        .iter()
+        .copied()
+        .collect::<std::collections::HashSet<_>>();
+    let (front, back) = ids.split_at(slot.min(ids.len()));
+    front
+        .iter()
+        .filter(|id| !set.contains(*id))
+        .chain(ids.iter().filter(|id| set.contains(*id)))
+        .chain(back.iter().filter(|id| !set.contains(*id)))
+        .copied()
+        .collect()
+}
+
+#[test]
+fn non_contiguous_selection_keeps_visual_order() {
+    let ids = [4, 1, 3, 2, 0];
+    assert_eq!(batch_order(&ids, &[2, 1], 0), [1, 2, 4, 3, 0]);
+    assert_eq!(batch_order(&ids, &[2, 1], 4), [4, 3, 1, 2, 0]);
+    assert_eq!(batch_order(&ids, &[2, 1], 5), [4, 3, 0, 1, 2]);
+}
 impl Catalog {
     pub fn load(db: &Storage, entries: Vec<Entry>) -> Result<Self, String> {
         let mut groups = db.groups()?;
@@ -124,6 +146,31 @@ impl Catalog {
     }
 
     /// 插入点按完整格子计算。仅保存实际文件名，显示名可能隐藏扩展名。
+    pub fn reorder_many(
+        &mut self,
+        db: &Storage,
+        group: i64,
+        items: &[usize],
+        slot: usize,
+    ) -> Result<bool, String> {
+        if items.len() == 1 {
+            return self.reorder(db, group, items[0], slot);
+        }
+        let ids = self.ordered(group);
+        let new = batch_order(&ids, items, slot);
+        if new == ids {
+            return Ok(false);
+        }
+        self.persist_order(
+            db,
+            group,
+            new.into_iter()
+                .map(|i| self.filename(i).to_owned())
+                .collect(),
+        )?;
+        Ok(true)
+    }
+
     pub fn reorder(
         &mut self,
         db: &Storage,
@@ -153,17 +200,30 @@ impl Catalog {
         path: &std::path::Path,
         slot: usize,
     ) -> Result<(), String> {
+        self.insert_batch(db, group, &[path.to_owned()], slot)
+    }
+
+    pub fn insert_batch(
+        &mut self,
+        db: &Storage,
+        group: i64,
+        paths: &[std::path::PathBuf],
+        slot: usize,
+    ) -> Result<(), String> {
         // 使用移动后的实际名称，处理目标标签已有同名文件的情况。此时目录快照尚未刷新。
         let mut names: Vec<_> = self
             .ordered(group)
             .into_iter()
             .map(|i| self.filename(i).to_owned())
             .collect();
-        let name = path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .ok_or("无法读取移动后的文件名")?;
-        names.insert(slot.min(names.len()), name.to_owned());
+        let at = slot.min(names.len());
+        for (n, path) in paths.iter().enumerate() {
+            let name = path
+                .file_name()
+                .and_then(|v| v.to_str())
+                .ok_or("无法读取移动后的文件名")?;
+            names.insert(at + n, name.to_owned());
+        }
         self.persist_order(db, group, names)
     }
 

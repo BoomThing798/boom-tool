@@ -35,13 +35,14 @@ impl Check {
         welcome: Option<&WelcomeWindow>,
         tool: Option<&crate::ToolWindow>,
     ) {
-        if self.phase >= 42
+        if self.phase >= 45
             || self.start.elapsed()
                 < Duration::from_millis(
                     [
                         900, 950, 1100, 400, 450, 450, 600, 900, 500, 500, 500, 500, 500, 500, 500,
-                        500, 600, 600, 1600, 600, 450, 450, 450, 650, 650, 450, 650, 350, 950, 450,
-                        450, 450, 700, 400, 700, 500, 750, 750, 900, 1400, 650, 1300,
+                        500, 600, 600, 3400, 600, 450, 450, 450, 650, 650, 450, 650, 350, 950, 450,
+                        450, 450, 700, 400, 700, 500, 750, 750, 900, 1400, 650, 1300, 1200, 900,
+                        900,
                     ][self.phase],
                 )
         {
@@ -163,6 +164,69 @@ impl Check {
         panel.layout = initial;
         panel.apply()?;
         panel.save(&app.db, &crate::desktop_layer::work_areas())?;
+        Ok(())
+    }
+    fn batch_start(
+        &self,
+        w: &AppWindow,
+        r: &mut Runtime,
+        app: &mut Workspace,
+        file: &mut File,
+    ) -> Outcome {
+        let base = self.fixture.as_ref().ok_or("No fixture")?;
+        let paths = [
+            base.with_file_name("batch-a.txt"),
+            base.with_file_name("batch-b.txt"),
+        ];
+        for p in &paths {
+            File::create_new(p).map_err(|e| e.to_string())?;
+        }
+        let i = r
+            .boxes
+            .iter()
+            .position(|b| app.cat.ordered(b.id).is_empty())
+            .ok_or("No empty box")?;
+        r.boxes.swap(0, i);
+        crate::collection::move_items(&app.db, &paths, Some(r.boxes[0].id))?;
+        app.refresh(w, true)?;
+        r.sync(w, app)?;
+        let ui = &r.boxes[0].ui;
+        ui.set_list(false);
+        ui.window().take_snapshot().map_err(|e| e.to_string())?;
+        Self::send_pointer(w, r, app, 0, 9., 45.)?;
+        Self::send_pointer(w, r, app, 1, 165., 98.)?;
+        let img = r.boxes[0]
+            .ui
+            .window()
+            .take_snapshot()
+            .map_err(|e| e.to_string())?;
+        image::save_buffer(
+            app.data.join("marquee.png"),
+            img.as_bytes(),
+            img.width(),
+            img.height(),
+            image::ColorType::Rgba8,
+        )
+        .map_err(|e| e.to_string())?;
+        Self::send_pointer(w, r, app, 2, 165., 98.)?;
+        let _ = writeln!(file, "marquee picked {:?}", app.picks);
+        if app.picks.len() != 2 {
+            return Err("Marquee failed".into());
+        }
+        let (x, y, _, _) = r.boxes[0].visible_rect();
+        let (a, b, _, _) = r.boxes[1].visible_rect();
+        let scale = r.boxes[0].ui.window().scale_factor();
+        Self::send_pointer(w, r, app, 0, 40., 64.)?;
+        for phase in [1, 2] {
+            Self::send_pointer(
+                w,
+                r,
+                app,
+                phase,
+                (a + 45 - x) as f32 / scale,
+                (b + 60 - y) as f32 / scale,
+            )?;
+        }
         Ok(())
     }
     fn drag_between_tabs(
@@ -435,7 +499,7 @@ impl Check {
             w.window().is_visible(),
             app.cat.entries.len()
         );
-        if (32..=41).contains(&self.phase) {
+        if (32..=44).contains(&self.phase) {
             match self.phase {
                 32 => {
                     Self::check_manager_frame(w, &mut file)?;
@@ -568,7 +632,76 @@ impl Check {
                     "blurred background, edge hide and hover reveal verified"
                 );
             }
-            if self.phase != 41 {
+            if self.phase == 41 {
+                self.batch_start(w, r, app, &mut file)?;
+            }
+            if self.phase == 42 {
+                let paths = app
+                    .cat
+                    .entries
+                    .iter()
+                    .filter(|e| {
+                        e.path
+                            .file_name()
+                            .is_some_and(|s| s == "batch-a.txt" || s == "batch-b.txt")
+                    })
+                    .map(|e| e.path.clone())
+                    .collect::<Vec<_>>();
+                if r.jobs.busy()
+                    || paths.len() != 2
+                    || paths
+                        .iter()
+                        .any(|p| app.cat.mapped.get(p) != Some(&r.boxes[1].id))
+                {
+                    return Err("Batch move failed".into());
+                }
+                app.move_selection(w, &paths, None)?;
+                for name in ["batch-a.txt", "batch-b.txt"] {
+                    if !self.fixture.as_ref().unwrap().with_file_name(name).exists() {
+                        return Err("Missing restored fixture".into());
+                    }
+                }
+                let _ = writeln!(
+                    file,
+                    "marquee, batch drag to another box and restore verified"
+                );
+                r.queue
+                    .borrow_mut()
+                    .push_back(crate::widgets::Event::Action(
+                        r.boxes[0].id,
+                        "topmost".into(),
+                        -1,
+                    ));
+            }
+            if self.phase == 43 {
+                use windows_sys::Win32::UI::WindowsAndMessaging::*;
+                let pinned = r
+                    .boxes
+                    .iter()
+                    .find(|b| b.layer.topmost)
+                    .ok_or("Topmost box missing")?;
+                if pinned.layer.embedded()
+                    || unsafe { GetWindowLongW(pinned.layer.hwnd() as _, GWL_EXSTYLE) } as u32
+                        & WS_EX_TOPMOST
+                        == 0
+                {
+                    return Err("Topmost style missing".into());
+                }
+                r.queue
+                    .borrow_mut()
+                    .push_back(crate::widgets::Event::Action(
+                        pinned.id,
+                        "topmost".into(),
+                        -1,
+                    ));
+            }
+            if self.phase == 44 {
+                if r.boxes.len() != 2 || r.boxes.iter().any(|b| b.layer.topmost) {
+                    return Err("Unpin failed".into());
+                }
+                let _ = writeln!(file, "topmost and return to desktop verified");
+            }
+            if self.phase != 44 {
                 return Ok(());
             }
         }
@@ -1128,6 +1261,17 @@ impl Check {
                                 .find(|b| b.id == crate::monitor::ID)
                                 .ok_or("组件未显示")?;
                             let u = panel.ui.get_usage();
+                            let _ = writeln!(
+                                file,
+                                "monitor {:?}",
+                                u.metrics
+                                    .iter()
+                                    .map(|v| format!("{} {}", v.label, v.value))
+                                    .collect::<Vec<_>>()
+                            );
+                            if u.metrics.row_count() != 7 {
+                                return Err("Missing monitor metrics".into());
+                            }
                             if !(0..=100).contains(&u.cpu)
                                 || !(0..=100).contains(&u.ram)
                                 || panel.target.is_some()

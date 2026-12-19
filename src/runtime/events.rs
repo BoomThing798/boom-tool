@@ -140,6 +140,21 @@ impl Runtime {
         // Bound each batch and release the queue borrow before entering any native callback.
         drain(&self.queue.clone(), |event| match event {
             Event::Pointer { .. } => self.pointer(w, app, event),
+            Event::Marquee(g, ids) => {
+                if self.boxes.iter().any(|b| b.id == g && !b.ui.get_mapped()) {
+                    app.pick_many(
+                        ids.into_iter()
+                            .filter(|&i| {
+                                app.cat
+                                    .entries
+                                    .get(i)
+                                    .is_some_and(|e| app.cat.mapped.get(&e.path) == Some(&g))
+                            })
+                            .collect(),
+                    );
+                }
+                Ok(())
+            }
             Event::Action(g, cmd, item) => self.action(w, app, g, &cmd, item),
         })
     }
