@@ -54,8 +54,9 @@ pub struct Workspace {
 }
 
 impl Workspace {
-    pub fn new(w: &AppWindow, data: PathBuf) -> Result<Self, String> {
-        let db = Rc::new(Storage::open(&data)?);
+    pub fn new(w: &AppWindow, storage: Storage) -> Result<Self, String> {
+        let data = storage.root().to_owned();
+        let db = Rc::new(storage);
         let snapshot = db.start_session();
         let recovery = session::enter(&db).and_then(|_| {
             snapshot.map(|_| ()).map_err(|e| {

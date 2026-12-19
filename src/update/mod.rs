@@ -1,4 +1,9 @@
 mod install;
+use std::sync::atomic::{AtomicBool, Ordering};
+static RESTARTING: AtomicBool = AtomicBool::new(false);
+pub fn restarting() -> bool {
+    RESTARTING.load(Ordering::Acquire)
+}
 mod release;
 use crate::{AppWindow, i18n::choose};
 pub use install::finish;
@@ -123,7 +128,9 @@ impl Updater {
                 self.approved = false;
                 match install::restart(&pkg.bytes) {
                     Ok(()) => {
-                        let _ = slint::quit_event_loop();
+                        if slint::quit_event_loop().is_ok() {
+                            RESTARTING.store(true, Ordering::Release);
+                        }
                     }
                     Err(_) => {
                         self.status = (

@@ -1,0 +1,67 @@
+文件夹|目录|收纳 folder
+文件|文档|资料 file files document
+图片|图像|照片|相册 photo picture polaroid
+视频|影片|电影 video movie player
+音乐|歌曲|音频 music headphones vinyl piano guitar microphone
+耳机 headphones headset
+游戏|手柄|娱乐 device-gamepad playstation xbox nintendo dice chess puzzle
+聊天|通讯|社交|消息 message chat brand-wechat brand-qq brand-telegram brand-whatsapp
+微信 brand-wechat
+浏览器 browser brand-chrome brand-firefox brand-edge brand-safari
+代码|编程|开发 code terminal brand-vscode brand-git brand-python
+编辑器|编辑 edit pencil brand-vscode
+工具|实用工具 tools tool hammer settings
+系统|设置 settings adjust
+常用|收藏 star heart bookmark
+星星 star
+爱心 heart
+工作|办公 briefcase desk clipboard file spreadsheet
+待办|任务|清单 checklist list-check checkbox clipboard
+时间|时钟|闹钟 clock alarm
+日期|日历 calendar
+笔记|便签 note notebook pencil
+学习|书籍|阅读 book school library
+设计|绘画|绘图 palette brush paint vector artboard
+颜色|调色板 color palette
+电脑|桌面|显示器 device-desktop devices pc device-laptop
+手机 device-mobile phone
+设备|硬件 device cpu keyboard mouse
+网络|互联网 world network wifi cloud router
+下载 download
+上传 upload
+云|云盘 cloud
+存储|硬盘 database device-sd-card server
+安全|密码 lock shield key
+锁 lock
+邮件|邮箱 mail
+购物|商店 shopping basket building-store
+钱|财务|金融 cash coin currency wallet
+钱包 wallet
+主页|首页|房子|家 home house
+地图|位置 map location pin
+旅行|旅游 plane luggage beach mountain
+天气 sun moon cloud rainbow
+动物|宠物 cat dog paw fish bird
+猫 cat
+狗 dog
+汽车|车 car truck
+运动|体育 ball run bike
+食品|美食|餐饮 pizza coffee chef tools-kitchen
+咖啡 coffee
+健康 heart medical health
+人工智能|智能 ai robot brain sparkles
+机器人 robot
+品牌|应用 brand-
+相机|拍照 camera
+搜索 search
+标签 tag
+链接 link
+箭头 arrow chevron
+数字 number
+字母 letter
+垃圾桶 trash
+网格|格子 grid layout apps
+列表 list
+通知|提醒 bell alarm
+剪贴板 clipboard
+填充|实心 filled

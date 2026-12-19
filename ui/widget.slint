@@ -7,6 +7,20 @@ import { IconData, Partition } from "board.slint";
 import { Glyph, Theme, Scheme } from "controls.slint";
 import { MonitorCard, Usage } from "monitor.slint";
 
+component CountTag inherits Rectangle {
+    in property <int> count;
+    in property <color> tone;
+    in property <bool> active;
+    width: max(19px, ceil(digits.preferred-width / 1px)*1px + 10px);
+    height: 17px; border-radius: 8.5px;
+    background: tone.with-alpha(active ? 0.28 : 0.16);
+    digits := Text {
+        text: "" + root.count; font-size: 11px; font-weight: 600;
+        color: Theme.dark ? root.tone.mix(white, 60%) : root.tone.mix(black, 36%);
+        horizontal-alignment: center; vertical-alignment: center;
+    }
+}
+
 component Control inherits Rectangle {
     in property <image> icon;
     in property <color> ink;
@@ -169,8 +183,10 @@ export component BoxWindow inherits Window {
     private property <bool> shown-list: previewing ? preview-list : list;
     // 统一以选中字体测量，切换时相邻标签不会跳动。
     in property <string> sample;
+    in property <int> sample-count;
+    count-probe := CountTag { visible: false; count: root.sample-count; }
     probe := Text { opacity: 0; text: root.sample; font-size: 13px; font-weight: 600; wrap: no-wrap; }
-    out property <length> measured: ceil(probe.preferred-width / 1px) * 1px + (root.title-icon ? 37px : 20px);
+    out property <length> measured: ceil(probe.preferred-width / 1px) * 1px + (root.title-icon ? 37px : 20px) + (root.counts ? count-probe.width + 5px : 0px);
     in property <[length]> tab-widths;
     in property <length> strip-width;
     pure callback arrange([length],length,int) -> [TabSpan];
@@ -312,8 +328,13 @@ export component BoxWindow inherits Window {
                 opacity: root.sorting == i ? 0.38 : 1;
                 background: selected ? root.ink.with-alpha(0.105) : tab-hit.has-hover ? root.ink.with-alpha(0.06) : transparent;
                 if root.title-icon: GroupIcon { x: 8px; size: 14px; badge: tab.badge; ink: tab.tone; }
+                tag := CountTag {
+                    count: tab.entries.length; tone: tab.tone; active: parent.selected;
+                    x: parent.width - self.width - 7px;
+                    visible: root.counts && self.x >= (root.title-icon ? 42px : 26px);
+                }
                 Text {
-                    x: root.title-icon ? 26px : 10px; width: max(0px,parent.width - self.x - 9px);
+                    x: root.title-icon ? 26px : 10px; width: max(0px,(tag.visible ? tag.x - 5px : parent.width - 9px) - self.x);
                     text: tab.title; font-size: 13px; font-weight: parent.selected ? 600 : 400;
                     color: parent.selected ? root.ink : root.ink.with-alpha(0.72); overflow: elide;
                 }
@@ -494,7 +515,12 @@ export component BoxWindow inherits Window {
                 border-radius: 7px; background: Theme.paper;
                 border-width: 1px; border-color: Theme.accent;
                 if root.title-icon: GroupIcon { x: 9px; size: 14px; badge: parent.moving.badge; ink: parent.moving.tone; }
-                Text { x: root.title-icon ? 28px : 10px; width: parent.width - self.x - 7px; text: parent.moving.title;
+                moving-tag := CountTag {
+                    count: parent.moving.entries.length; tone: parent.moving.tone; active: true;
+                    x: parent.width - self.width - 8px;
+                    visible: root.counts && self.x >= (root.title-icon ? 44px : 26px);
+                }
+                Text { x: root.title-icon ? 28px : 10px; width: max(0px,(moving-tag.visible ? moving-tag.x - 5px : parent.width - 7px) - self.x); text: parent.moving.title;
                     font-size: 13px; font-weight: 600; color: Theme.ink; overflow: elide; }
             }
         }

@@ -403,6 +403,47 @@ impl Check {
         Ok(())
     }
 
+    fn check_library(form: &crate::ToolWindow, data: &std::path::Path) -> Outcome {
+        use slint::platform::{PointerEventButton, WindowEvent};
+        let window = form.window();
+        let click = |x, y| {
+            let position = slint::LogicalPosition::new(x, y);
+            let button = PointerEventButton::Left;
+            window.dispatch_event(WindowEvent::PointerMoved { position });
+            window.dispatch_event(WindowEvent::PointerPressed { position, button });
+            window.dispatch_event(WindowEvent::PointerReleased { position, button });
+        };
+        let snapshot = |name: &str| -> Outcome {
+            let img = window.take_snapshot().map_err(|e| e.to_string())?;
+            image::save_buffer(
+                data.join(name),
+                img.as_bytes(),
+                img.width(),
+                img.height(),
+                image::ColorType::Rgba8,
+            )
+            .map_err(|e| e.to_string())
+        };
+        click(247., 190.);
+        snapshot("icon-library.png")?;
+        click(387., 29.);
+        snapshot("icon-license.png")?;
+        click(39., 30.);
+        snapshot("icon-return.png")?;
+        click(88., 73.);
+        for ch in "music".chars() {
+            let text = slint::SharedString::from(ch.to_string());
+            window.dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+            window.dispatch_event(WindowEvent::KeyReleased { text });
+        }
+        snapshot("icon-search.png")?;
+        click(44., 126.);
+        if form.get_badge().symbol != "music" {
+            return Err("图标库搜索或选择失败".into());
+        }
+        snapshot("icon-selection.png")
+    }
+
     // 读取实际 HWND 客户区，避免仅验证离屏快照而漏掉窗口表面丢失。
     // 仅在隔离自检中破坏独立设置窗口边缘的一点，模拟旧帧像素丢失。
     // 切换标签只会使中部控件失效，下一阶段检查边缘是否也恢复。
@@ -1166,27 +1207,44 @@ impl Check {
                             return Ok(());
                         }
                         8 => {
-                            if w.get_options().restore_on_exit || b.ui.get_restore_on_exit() {
-                                return Err("默认应保留收纳".into());
-                            }
-                            app.preference(w, crate::session::RESTORE_ON_EXIT, 1)?;
                             if !w.get_options().restore_on_exit
-                                || app.db.get(crate::session::RESTORE_ON_EXIT)?.as_deref()
-                                    != Some("1")
+                                || !b.ui.get_restore_on_exit()
+                                || w.get_options().exit_mode != 0
+                                || !w.get_options().recovery
+                            {
+                                return Err("默认应智能恢复".into());
+                            }
+                            let settings = tool
+                                .map(|form| form.window())
+                                .unwrap_or_else(|| w.window())
+                                .take_snapshot()
+                                .map_err(|e| e.to_string())?;
+                            image::save_buffer(
+                                app.data.join("smart-settings.png"),
+                                settings.as_bytes(),
+                                settings.width(),
+                                settings.height(),
+                                image::ColorType::Rgba8,
+                            )
+                            .map_err(|e| e.to_string())?;
+                            app.preference(w, crate::session::GUARD, 0)?;
+                            if w.get_options().recovery {
+                                return Err("异常恢复开关未生效".into());
+                            }
+                            app.preference(w, crate::session::GUARD, 1)?;
+                            app.preference(w, crate::session::EXIT_MODE, 1)?;
+                            if !w.get_options().restore_on_exit
+                                || app.db.get(crate::session::EXIT_MODE)?.as_deref() != Some("1")
                             {
                                 return Err("退出恢复设置未保存".into());
                             }
-                            app.preference(w, crate::session::RESTORE_ON_EXIT, 0)?;
+                            app.preference(w, crate::session::EXIT_MODE, 2)?;
                             if w.get_options().restore_on_exit
-                                || app.db.get(crate::session::RESTORE_ON_EXIT)?.as_deref()
-                                    != Some("0")
+                                || app.db.get(crate::session::EXIT_MODE)?.as_deref() != Some("2")
                             {
                                 return Err("保留收纳设置未保存".into());
                             }
-                            let _ = writeln!(
-                                file,
-                                "persistent default and restore on exit preference verified"
-                            );
+                            let _ = writeln!(file, "smart default and exit modes verified");
                             w.set_settings_page(1);
                             app.preference(w, "radius", 0)?;
                             app.preference(w, "opacity", 85)?;
@@ -1261,13 +1319,10 @@ impl Check {
                                 return Err("没有编辑小窗".into());
                             }
                             let form = tool.unwrap();
-                            form.set_badge(crate::Badge {
-                                kind: 2,
-                                ..Default::default()
-                            });
+                            Self::check_library(form, &app.data)?;
                             w.set_badge(form.get_badge());
                             app.command(w, "save")?;
-                            if crate::group_icon::load(&app.db, b.id, false)?.kind != 2 {
+                            if crate::group_icon::load(&app.db, b.id, false)?.symbol != "music" {
                                 return Err("格子图标未保存".into());
                             }
                             app.preference(w, "title-icon", 1)?;
@@ -1359,8 +1414,18 @@ impl Check {
                                 {
                                     return Err("未激活新标签".into());
                                 }
+                                if b.ui.get_counts() {
+                                    return Err("关闭数量后标签仍显示徽标".into());
+                                }
                                 b.ui.invoke_action("tab".into(), first.id);
+                                app.preference(w, "counts", 1)?;
                             } else if phase == 21 {
+                                if !b.ui.get_counts()
+                                    || first.entries.row_count() != 1
+                                    || second.entries.row_count() != 0
+                                {
+                                    return Err("标签数量未同步".into());
+                                }
                                 if b.id != first.id as i64
                                     || b.ui.get_group().entries.row_count() != 1
                                 {

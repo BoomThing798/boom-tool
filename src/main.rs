@@ -15,6 +15,7 @@ mod drop_jobs;
 mod drop_target;
 mod group_icon;
 mod i18n;
+mod icon_library;
 mod identity;
 mod layout;
 mod loader;
@@ -78,11 +79,13 @@ fn run() -> Outcome {
         return Ok(());
     }
     let ui = window_paint::create()?;
+    icon_library::bind(&ui);
     ui.window().set_size(slint::LogicalSize::new(1260., 798.));
     // 先取得托盘单实例所有权，避免两个进程同时恢复分组。
     let layers = runtime::Runtime::new(tray::Tray::new()?, data_dir()?)?;
     let jobs = layers.jobs.clone();
-    let state = Rc::new(RefCell::new(Workspace::new(&ui, data_dir()?)?));
+    let (_lease, db) = session::watch::start(&data_dir()?)?;
+    let state = Rc::new(RefCell::new(Workspace::new(&ui, db)?));
     macro_rules! bind {
         ($cb:ident,|$a:ident,$w:ident $(,$arg:ident)*| $method:expr) => {{
             let weak=ui.as_weak();
@@ -137,15 +140,21 @@ fn run() -> Outcome {
             eprintln!("{e}");
         }
     }
-    // 关管理窗口或隐藏格子不会结束事件循环。默认保留收纳，仅在用户开启选项时归还桌面原件。
-    session::leave(&state.borrow().db)?;
-    if result.is_ok() {
-        state.borrow().db.set("runtime.active", "0")?;
-    }
+    session::watch::finish(&state.borrow().db, update::restarting())?;
     result
 }
 
 fn main() {
+    if let Some(token) = std::env::args_os().find_map(|arg| {
+        arg.to_str()?
+            .strip_prefix("--watch-parent=")
+            .map(str::to_owned)
+    }) {
+        if let Err(e) = data_dir().and_then(|root| session::watch::run(&root, &token)) {
+            eprintln!("{e}");
+        }
+        return;
+    }
     if let Err(message) = run() {
         eprintln!("{message}");
         if diagnostics::Check::requested().is_some() {

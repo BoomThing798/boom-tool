@@ -6,7 +6,7 @@ import { Usage } from "monitor.slint";
 
 export struct Preferences {
     mode: int, bg-hex: string, ink-hex: string, accent-hex: string,
-    login: bool, manage: bool, restore-on-exit: bool, interval: int,
+    login: bool, manage: bool, restore-on-exit: bool, exit-mode: int, recovery: bool, interval: int,
     opacity: int, title-icon: bool, counts: bool, text-size: int,
     extensions: bool, snap: bool, edge-hide: bool, backdrop: int, hover-expand: bool, monitor: bool, todo: bool, todo-default: int, language: int, auto-update: bool,
 }
@@ -133,23 +133,29 @@ export component Settings inherits Rectangle {
         body := Rectangle {
             x: 32px; y: 116px; width: parent.width - 64px; height: 395px;
             if root.tab == 0: Rectangle {
-                Toggle { height: 56px; y: 0px; title: @tr("settings" => "登录时启动"); hint: @tr("settings" => "登录 Windows 后自动启动 Boom 桌面"); checked: root.options.login;
+                Toggle { height: 49px; y: 0px; title: @tr("settings" => "登录时启动"); hint: @tr("settings" => "登录 Windows 后自动启动 Boom 桌面"); checked: root.options.login;
                     toggled => {root.preference("login",self.checked ? 0 : 1);} }
-                Toggle { height: 56px; y: 56px; title: @tr("settings" => "启动时打开管理窗口"); hint: @tr("settings" => "关闭后直接显示已固定的桌面格子"); checked: root.options.manage;
+                Toggle { height: 49px; y: 49px; title: @tr("settings" => "启动时打开管理窗口"); hint: @tr("settings" => "关闭后直接显示已固定的桌面格子"); checked: root.options.manage;
                     toggled => {root.preference("manage",self.checked ? 0 : 1);} }
-                Toggle { height: 56px; y: 112px; title: @tr("settings" => "自动刷新"); hint: @tr("settings" => "定期检查收纳文件夹和映射目录的变化"); checked: root.auto-refresh;
+                Toggle { height: 49px; y: 98px; title: @tr("settings" => "自动刷新"); hint: @tr("settings" => "定期检查收纳文件夹和映射目录的变化"); checked: root.auto-refresh;
                     toggled => {root.command("refresh-pref");} }
-                Setting { height: 56px; y: 168px; title: @tr("settings" => "刷新间隔"); hint: @tr("settings" => "间隔越长，后台检查次数越少");
+                Setting { height: 49px; y: 147px; title: @tr("settings" => "刷新间隔"); hint: @tr("settings" => "间隔越长，后台检查次数越少");
                     Choice { x: parent.width - self.width; width: 241px; current: root.options.interval;
                         items: [@tr("settings" => "3 秒"),@tr("settings" => "5 秒"),@tr("settings" => "15 秒"),@tr("settings" => "30 秒")]; select(v) => {root.preference("interval",v);} }
                 }
-                Toggle { height: 56px; y: 224px; title: @tr("settings" => "显示隐藏的空格子"); hint: @tr("settings" => "在管理窗口中保留未固定的空格子"); checked: root.show-empty;
+                Toggle { height: 49px; y: 196px; title: @tr("settings" => "显示隐藏的空格子"); hint: @tr("settings" => "在管理窗口中保留未固定的空格子"); checked: root.show-empty;
                     toggled => {root.command("empty");} }
-                Toggle { height: 56px; y: 280px; title: @tr("settings" => "退出时恢复桌面图标");
-                    hint: root.options.restore-on-exit ? @tr("settings" => "下次启动重新收纳原件。写回公共桌面可能需要授权。") : @tr("settings" => "退出后保留收纳，下次启动直接显示。");
-                    checked: root.options.restore-on-exit;
-                    toggled => {root.preference("restore-on-exit",self.checked ? 0 : 1);} }
-                Setting { height: 56px; y: 336px; title: @tr("settings" => "本地数据目录"); hint: root.data-path; hint-width: self.width - 95px;
+                Setting { height: 49px; y: 245px; title: @tr("settings" => "退出时恢复桌面图标");
+                    hint: root.options.exit-mode == 0 ? @tr("settings" => "个人桌面还原原件，公共快捷方式显示个人副本。") : root.options.exit-mode == 1 ? @tr("settings" => "下次启动重新收纳原件。写回公共桌面可能需要授权。") : @tr("settings" => "退出后保留收纳，下次启动直接显示。");
+                    Choice { x: parent.width - self.width; y: 0; width: 302px; current: root.options.exit-mode;
+                        items: [@tr("settings" => "智能恢复"),@tr("settings" => "原位恢复"),@tr("settings" => "保留收纳")];
+                        select(v) => {root.preference("desktop-exit-mode", v);} }
+                }
+                Toggle { height: 49px; y: 294px; title: @tr("settings" => "异常退出自动恢复");
+                    hint: @tr("settings" => "崩溃时使用智能恢复，保留收纳模式除外。");
+                    checked: root.options.recovery;
+                    toggled => {root.preference("desktop-recovery",self.checked ? 0 : 1);} }
+                Setting { height: 49px; y: 343px; title: @tr("settings" => "本地数据目录"); hint: root.data-path; hint-width: self.width - 95px;
                     Action { x: parent.width - self.width; width: 86px; tint: Theme.accent; label: @tr("settings" => "打开"); icon: @image-url("../assets/icons/open.svg"); clicked => {root.command("data");} }
                 }
             }

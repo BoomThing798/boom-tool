@@ -1,4 +1,4 @@
-//! 格子标题图标独立于所收纳的文件。仅保存内置编号或缩小后的透明像素。
+//! 格子标题图标独立于所收纳的文件。保存内置编号、图标库名称或缩小后的透明像素。
 use crate::{Badge, storage::Storage};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use slint::{Image, SharedPixelBuffer};
@@ -10,6 +10,7 @@ const BYTES: usize = (SIDE * SIDE * 4) as usize;
 fn custom(bytes: &[u8]) -> Badge {
     Badge {
         kind: -1,
+        symbol: Default::default(),
         picture: Image::from_rgba8(SharedPixelBuffer::clone_from_slice(bytes, SIDE, SIDE)),
     }
 }
@@ -20,7 +21,11 @@ pub fn load(db: &Storage, id: i64, mapped: bool) -> Result<Badge, String> {
         ..Default::default()
     };
     if let Some(value) = db.get(&format!("grid.{id}.badge"))? {
-        if let Some(encoded) = value.strip_prefix("rgba64:") {
+        if let Some(name) = value.strip_prefix("tabler:") {
+            if let Some(icon) = crate::icon_library::symbol(name) {
+                return Ok(icon);
+            }
+        } else if let Some(encoded) = value.strip_prefix("rgba64:") {
             if encoded.len() == BYTES.div_ceil(3) * 4
                 && let Ok(bytes) = STANDARD.decode(encoded)
                 && bytes.len() == BYTES
@@ -37,6 +42,9 @@ pub fn load(db: &Storage, id: i64, mapped: bool) -> Result<Badge, String> {
 pub fn encode(badge: &Badge) -> Result<String, String> {
     if (0..=14).contains(&badge.kind) {
         return Ok(badge.kind.to_string());
+    }
+    if !badge.symbol.is_empty() {
+        return Ok(format!("tabler:{}", badge.symbol));
     }
     let pixels = badge.picture.to_rgba8().ok_or("请先导入图标")?;
     if pixels.width() != SIDE || pixels.height() != SIDE {

@@ -121,7 +121,9 @@ fn load(db: &Storage) -> Result<Preferences, String> {
     Ok(Preferences {
         login: startup::enabled().unwrap_or(false),
         manage: flag("manage", 0)?,
-        restore_on_exit: flag(crate::session::RESTORE_ON_EXIT, 0)?,
+        restore_on_exit: crate::session::mode(db)? != crate::session::KEEP,
+        exit_mode: crate::session::mode(db)?,
+        recovery: flag(crate::session::GUARD, 1)?,
         monitor: flag("monitor", 0)?,
         todo: flag("todo", 0)?,
         todo_default: pref(db, "todo-default", 1, 5)?,
@@ -176,7 +178,8 @@ fn range(key: &str) -> Option<(i32, i32)> {
         "radius" => Some((0, 24)),
         "text-size" => Some((11, 16)),
         "opacity" => Some((60, 100)),
-        crate::session::RESTORE_ON_EXIT
+        crate::session::EXIT_MODE => Some((0, 2)),
+        crate::session::GUARD
         | "todo"
         | "language"
         | "auto-update"

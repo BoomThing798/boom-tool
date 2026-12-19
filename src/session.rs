@@ -1,5 +1,9 @@
-//! 默认永久收纳，可选退出时临时归还桌面。始终只遍历用户收纳过的记录。
+//! 默认智能恢复，个人桌面移动原件，公共桌面显示副本。
 mod batch;
+mod smart;
+#[cfg(test)]
+mod smart_tests;
+pub mod watch;
 use crate::{
     collection, desktop_position, identity,
     storage::{Storage, Tracked},
@@ -129,6 +133,7 @@ fn change(db: &Storage, roots: &[PathBuf], leaving: bool, with_shell: bool) -> O
         roots,
         leaving,
         with_shell,
+        vec![],
         |path, is_dir| {
             with_shell
                 && *permissions
@@ -144,19 +149,21 @@ fn change_with(
     roots: &[PathBuf],
     leaving: bool,
     with_shell: bool,
+    mut positions: Vec<(PathBuf, (i32, i32))>,
     mut protected: impl FnMut(&Path, bool) -> bool,
     perform: impl FnOnce(&Storage, &[Tracked]) -> Outcome,
 ) -> Outcome {
     let mut errors = vec![];
-    let mut positions = vec![];
     let mut batch = vec![];
     let mut planned = Vec::new();
     let mut checks = batch::Checks::default();
-    for r in db.tracked()? {
-        if !is_desktop_item(roots, &r.original) {
-            continue;
-        }
-        match batch::prepare(db, &r, leaving, &mut checks, with_shell) {
+    let rows = db
+        .tracked()?
+        .into_iter()
+        .filter(|r| is_desktop_item(roots, &r.original))
+        .collect();
+    for (r, inspected) in batch::inspect(rows, leaving) {
+        match batch::prepare(db, &r, inspected, leaving, &mut checks, with_shell) {
             Ok(Some(row)) => planned.push(row),
             Ok(None) => (),
             Err(e) => errors.push(format!("{}　{e}", r.original.display())),
@@ -235,19 +242,89 @@ fn change_with(
     ))
 }
 
+// New setting separates the smart default from the legacy two-state preference.
+pub const EXIT_MODE: &str = "desktop-exit-mode";
+pub const GUARD: &str = "desktop-recovery";
+pub const SMART: i32 = 0;
+pub const ORIGINAL: i32 = 1;
+pub const KEEP: i32 = 2;
+
+pub fn mode(db: &Storage) -> Result<i32, String> {
+    Ok(match db.get(EXIT_MODE)?.as_deref() {
+        Some("1") => ORIGINAL,
+        Some("2") => KEEP,
+        _ => SMART,
+    })
+}
+fn combined(a: Outcome, b: Outcome) -> Outcome {
+    match (a, b) {
+        (Err(a), Err(b)) => Err(format!("{a}\n{b}")),
+        (x, Ok(())) | (Ok(()), x) => x,
+    }
+}
 pub fn enter(db: &Storage) -> Outcome {
     collection::recover(db)?;
-    change(db, &desktop_position::roots(), false, true)
+    // An update normally leaves all files stored. Only bypass the full scan
+    // when the predecessor closed cleanly and no move remains in flight.
+    if std::env::args().any(|a| a.starts_with("--after-update="))
+        && db.tracked()?.iter().all(|r| r.state == STORED)
+        && db.get("runtime.update-ready")?.as_deref() == Some("1")
+    {
+        db.set("runtime.update-ready", "0")?;
+        return watch::notice(db);
+    }
+    if db.get("runtime.update-ready")?.as_deref() == Some("1") {
+        db.set("runtime.update-ready", "0")?;
+    }
+    let personal = desktop_position::personal().ok_or("无法定位个人桌面")?;
+    let cleanup = smart::sync(db, &personal, false, true).map(|_| ());
+    combined(
+        combined(cleanup, change(db, &desktop_position::roots(), false, true)),
+        watch::notice(db),
+    )
 }
 
-pub const RESTORE_ON_EXIT: &str = "restore-on-exit";
-
-pub fn leave(db: &Storage) -> Outcome {
-    leave_in(db, &desktop_position::roots(), true)
+pub fn leave(db: &Storage, crashed: bool) -> Outcome {
+    let selected = mode(db)?;
+    if selected == KEEP {
+        return Ok(());
+    }
+    if selected == ORIGINAL && !crashed {
+        collection::recover(db)?;
+        return change(db, &desktop_position::roots(), true, true);
+    }
+    let personal = desktop_position::personal().ok_or("无法定位个人桌面")?;
+    smart_exit(
+        db,
+        &personal,
+        &desktop_position::public().ok_or("无法定位公共桌面")?,
+        true,
+    )
 }
 
+fn smart_exit(db: &Storage, personal: &Path, public: &Path, shell: bool) -> Outcome {
+    collection::recover(db)?;
+    let copies = smart::run(db, personal, public, true, shell);
+    let (positions, status) = match copies {
+        Ok(p) => (p, Ok(())),
+        Err(e) => (Vec::new(), Err(e)),
+    };
+    // This branch only moves originals from the personal desktop. No elevation path.
+    let personal_result = change_with(
+        db,
+        &[personal.to_owned()],
+        true,
+        shell,
+        positions,
+        |_, _| false,
+        |_, _| unreachable!(),
+    );
+    combined(personal_result, status)
+}
+
+#[cfg(test)]
 fn leave_in(db: &Storage, roots: &[PathBuf], with_shell: bool) -> Outcome {
-    if db.get(RESTORE_ON_EXIT)?.as_deref() != Some("1") {
+    if mode(db)? == KEEP {
         return Ok(());
     }
     collection::recover(db)?;
@@ -352,7 +429,7 @@ mod tests {
                 if phase == 1 {
                     assert!(prune_missing_links(&db, &roots, &Default::default()).unwrap());
                 } else {
-                    db.set(RESTORE_ON_EXIT, "1").unwrap();
+                    db.set(EXIT_MODE, "1").unwrap();
                     leave_in(&db, &roots, false).unwrap();
                     assert!(other.exists());
                 }
@@ -414,14 +491,15 @@ mod tests {
         change(&db, &roots, true, false).unwrap();
         assert!(icon.exists());
         change(&db, &roots, false, false).unwrap();
-        assert_eq!(db.get(RESTORE_ON_EXIT).unwrap(), None);
+        assert_eq!(mode(&db).unwrap(), SMART);
+        db.set(EXIT_MODE, "2").unwrap();
         leave_in(&db, &roots, false).unwrap();
         assert!(!icon.exists() && !other.exists());
-        db.set(RESTORE_ON_EXIT, "1").unwrap();
+        db.set(EXIT_MODE, "1").unwrap();
         leave_in(&db, &roots, false).unwrap();
         assert!(icon.exists() && !other.exists());
         change(&db, &roots, false, false).unwrap();
-        db.set(RESTORE_ON_EXIT, "0").unwrap();
+        db.set(EXIT_MODE, "2").unwrap();
         leave_in(&db, &roots, false).unwrap();
         assert!(!icon.exists() && !other.exists());
         drop(db);
@@ -464,6 +542,7 @@ mod tests {
                 &roots,
                 true,
                 false,
+                vec![],
                 |path, _| path.parent() == Some(public.as_path()),
                 |db, items| {
                     calls += 1;

@@ -10,14 +10,33 @@ pub(super) struct Checks {
     desktop: OnceCell<Option<desktop_position::Desktop>>,
 }
 
+// Parallelize read-only source identity checks. The final rename still
+// verifies the exact handle under an exclusive write/delete lock.
+pub(super) fn inspect(rows: Vec<Tracked>, leaving: bool) -> Vec<(Tracked, Option<String>)> {
+    parallel(rows, |group| {
+        group
+            .into_iter()
+            .map(|r| {
+                let key = match (leaving, r.state) {
+                    (true, STORED) => identity::key(&r.path).ok(),
+                    (false, ON_DESKTOP) => identity::key(&r.original).ok(),
+                    _ => None,
+                };
+                (r, key)
+            })
+            .collect()
+    })
+}
+
 pub(super) fn prepare(
     db: &Storage,
     r: &Tracked,
+    inspected: Option<String>,
     leaving: bool,
     cache: &mut Checks,
     with_shell: bool,
 ) -> Result<Option<Tracked>, String> {
-    if prune_link(db, r)? {
+    if inspected.is_none() && prune_link(db, r)? {
         return Ok(None);
     }
     let dir = r.path.parent().ok_or("缺少收纳目录")?;
@@ -43,11 +62,16 @@ pub(super) fn prepare(
         (false, ON_DESKTOP) => (&r.original, &r.path, COLLECTING),
         _ => return Ok(None),
     };
-    let exists = present(from)?;
+    let exists = inspected.is_some() || present(from)?;
     if !exists && from.parent().is_none_or(|dir| fs::read_dir(dir).is_err()) {
         return Err("原目录暂时不可用，已保留收纳记录".into());
     }
-    if !exists || identity::key(from)? != key {
+    if !exists
+        || match inspected {
+            Some(k) => k != key,
+            None => identity::key(from)? != key,
+        }
+    {
         // 用户在程序关闭期间移走、删除或替换了图标，不再接管这个路径。
         db.forget(&r.path)?;
         if leaving {
@@ -59,7 +83,7 @@ pub(super) fn prepare(
         return Err(format!("目标已存在，未覆盖。原件仍在 {}", from.display()));
     }
     if !leaving && let Some(parent) = from.parent() {
-        let kind = (parent.to_owned(), from.is_dir());
+        let kind = (parent.to_owned(), key.ends_with(":d"));
         if !cache.writable.contains(&kind) {
             if !desktop_position::is_public(parent) {
                 identity::can_return(parent, kind.1)
@@ -107,27 +131,30 @@ fn transfer(
 }
 
 pub(super) fn run(items: Vec<Tracked>, leaving: bool) -> Vec<(Tracked, Outcome)> {
-    if items.len() < 8 {
+    parallel(items, |group| {
         let mut files = identity::FileBatch::default();
-        return items
+        group
             .into_iter()
             .map(|r| transfer(&mut files, r, leaving))
-            .collect();
+            .collect()
+    })
+}
+
+pub(super) fn parallel<T: Send, R: Send>(
+    items: Vec<T>,
+    run: impl Fn(Vec<T>) -> Vec<R> + Sync,
+) -> Vec<R> {
+    if items.len() < 8 {
+        return run(items);
     }
-    // Separate file operations from SQLite commits, preserving input order for diagnostics.
     let chunk = items.len().div_ceil(4);
+    let run = &run;
     std::thread::scope(|scope| {
         let mut workers = Vec::new();
         let mut items = items.into_iter();
         while items.len() != 0 {
             let group = items.by_ref().take(chunk).collect::<Vec<_>>();
-            workers.push(scope.spawn(move || {
-                let mut files = identity::FileBatch::default();
-                group
-                    .into_iter()
-                    .map(|r| transfer(&mut files, r, leaving))
-                    .collect::<Vec<_>>()
-            }));
+            workers.push(scope.spawn(move || run(group)));
         }
         workers
             .into_iter()

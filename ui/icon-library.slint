@@ -1,0 +1,115 @@
+import { ScrollView } from "std-widgets.slint";
+import { Badge } from "group-icon.slint";
+import { Action, Caption, Glyph, Theme } from "controls.slint";
+
+export struct IconPage { items: [Badge], total: int, pages: int }
+export global IconCatalog {
+    pure callback lookup(string, int) -> IconPage;
+    in property <string> license;
+}
+
+export component LibraryPanel inherits Rectangle {
+    in property <color> ink;
+    in property <string> current;
+    callback picked(Badge);
+    callback cancel;
+    private property <int> page;
+    private property <bool> about;
+    private property <string> query;
+    private property <string> preview;
+    private property <IconPage> result: IconCatalog.lookup(root.query,root.page);
+    changed query => { root.page = 0; root.preview = ""; }
+    changed page => { root.preview = ""; }
+    init => { search.focus(); }
+    Action {
+        x: 0; y: 0; width: 26px; height: 30px; icon: @image-url("../assets/icons/left.svg");
+        accessible-label: @tr("library" => "返回"); clicked => {root.cancel();}
+    }
+    Caption { x: 32px; y: 0; height: 30px; text: @tr("group-icon" => "图标库"); color: Theme.ink; font-size: 15px; font-weight: 600; }
+    Rectangle {
+        x: parent.width - self.width; y: 0; width: 156px; height: 30px;
+        accessible-role: button; accessible-label: "Tabler Icons · MIT";
+        accessible-action-default => {root.about = true;}
+        Caption { x: 0; width: parent.width - 26px; horizontal-alignment: right; text: "Tabler  ·  " + root.result.total; color: info.has-hover ? Theme.accent : Theme.muted; }
+        Rectangle {
+            x: parent.width - 17px; width: 15px; height: 15px; border-radius: 7.5px;
+            border-width: 1px; border-color: info.has-hover ? Theme.accent : Theme.muted;
+            Caption { width: parent.width; height: parent.height; horizontal-alignment: center; text: "i"; font-size: 11px; font-weight: 600; color: parent.border-color; }
+        }
+        info := TouchArea { mouse-cursor: pointer; clicked => { root.about = true; } }
+    }
+    Rectangle {
+        y: 40px; height: 38px; background: Theme.paper; border-radius: Theme.small;
+        border-width: 1px; border-color: search.has-focus ? Theme.accent : Theme.line;
+        Glyph { x: 12px; size: 16px; source: @image-url("../assets/icons/search.svg"); colorize: Theme.muted; }
+        if root.query == "" && search.preedit-text == "": Caption {
+            x: 36px; color: Theme.muted; text: @tr("library" => "搜索图标，如 游戏、文件夹、music");
+        }
+        Rectangle {
+            x: 36px; width: parent.width - 73px; clip: true;
+            search := TextInput {
+                text <=> root.query; single-line: true; vertical-alignment: center; color: Theme.ink;
+                selection-background-color: Theme.accent; selection-foreground-color: Theme.on-accent;
+                accepted => { if root.result.items.length > 0 {root.picked(root.result.items[0]);} }
+                key-pressed(e) => {
+                    if e.text == Key.Escape { root.cancel(); return accept; }
+                    if e.text == Key.PageDown && root.page + 1 < root.result.pages {root.page += 1; return accept;}
+                    if e.text == Key.PageUp && root.page > 0 {root.page -= 1; return accept;}
+                    return reject;
+                }
+            }
+        }
+        if root.query != "": Action {
+            x: parent.width - 34px; icon: @image-url("../assets/icons/close.svg"); icon-size: 15px;
+            clicked => { root.query = ""; search.focus(); }
+        }
+    }
+    if root.result.total == 0: Caption {
+        y: 185px; height: 32px; width: parent.width; horizontal-alignment: center;
+        text: @tr("library" => "没有找到图标，试试其他关键词"); color: Theme.muted;
+    }
+    for icon[i] in root.result.items: Rectangle {
+        x: mod(i,8) * (parent.width - self.width) / 7;
+        y: 92px + floor(i/8) * 46px; width: 40px; height: 40px;
+        private property <bool> selected: root.current == icon.symbol;
+        background: selected ? root.ink.with-alpha(0.18) : hit.has-hover ? Theme.hover : transparent;
+        border-radius: Theme.small; border-width: selected ? 1px : 0px; border-color: root.ink;
+        accessible-role: button; accessible-label: icon.symbol;
+        accessible-action-default => { root.picked(icon); }
+        Glyph { size: 23px; source: icon.picture; colorize: hit.has-hover || parent.selected ? root.ink : Theme.text; }
+        hit := TouchArea {
+            mouse-cursor: pointer;
+            changed has-hover => { if self.has-hover { root.preview = icon.symbol; } }
+            clicked => {root.picked(icon);}
+        }
+    }
+    Caption {
+        x: 0; y: 337px; width: parent.width - 155px; height: 34px;
+        text: root.preview != "" ? root.preview : root.current != "" ? root.current : "Tabler Icons"; color: Theme.muted;
+    }
+    if root.result.pages > 0: Rectangle {
+        width: 148px; height: 34px; x: parent.width - self.width; y: 337px;
+        Action { x: 0; enabled: root.page > 0; icon: @image-url("../assets/icons/left.svg"); clicked => { root.page -= 1; } }
+        Caption { horizontal-alignment: center; text: (root.page + 1) + " / " + root.result.pages; }
+        Action { x: parent.width - self.width; enabled: root.page + 1 < root.result.pages;
+            icon: @image-url("../assets/icons/right.svg"); clicked => { root.page += 1; } }
+    }
+    if root.about: Rectangle {
+        background: Theme.surface;
+        TouchArea {}
+        init => { keys.focus(); }
+        keys := FocusScope {
+            key-pressed(e) => {
+                if e.text == Key.Escape { root.about = false; search.focus(); return accept; }
+                return reject;
+            }
+        }
+        Action { x: 0; y: 0; icon: @image-url("../assets/icons/left.svg"); clicked => {root.about = false; search.focus();} }
+        Caption { x: 42px; y: 0; height: 34px; text: "Tabler Icons 3.60.0  ·  Iconify"; color: Theme.ink; font-weight: 600; }
+        terms := ScrollView {
+            y: 45px; height: parent.height - self.y; horizontal-scrollbar-policy: always-off;
+            viewport-width: self.width; viewport-height: content.preferred-height;
+            content := Text { x: 0; y: 0; width: terms.width - 16px; text: IconCatalog.license; wrap: word-wrap; color: Theme.text; font-size: 13px; }
+        }
+    }
+}

@@ -1,6 +1,6 @@
 import { Glyph, Theme, Caption } from "controls.slint";
 
-export struct Badge { kind: int, picture: image }
+export struct Badge { kind: int, picture: image, symbol: string }
 
 global Symbols {
     out property <[image]> images: [
@@ -22,19 +22,28 @@ export component GroupIcon inherits Rectangle {
     in property <length> size: 16px;
     width: size; height: size;
     if badge.kind >= 0: Glyph { size: root.size; source: Symbols.images[root.badge.kind]; colorize: root.ink; }
-    if badge.kind < 0: Image { width: 100%; height: 100%; source: root.badge.picture; image-fit: contain; }
+    if badge.kind < 0 && badge.symbol != "": Glyph { size: root.size; source: root.badge.picture; colorize: root.ink; }
+    if badge.kind < 0 && badge.symbol == "": Image { width: 100%; height: 100%; source: root.badge.picture; image-fit: contain; }
 }
 
 export component IconPicker inherits Rectangle {
     in-out property <Badge> badge;
     in property <color> ink;
     callback import-icon;
+    callback browse;
     height: 108px;
     Caption { x: 0; y: 0; height: 23px; text: @tr("group-icon" => "格子图标"); font-weight: 600; color: Theme.ink; }
     Rectangle {
+        x: parent.width - 185px; y: 0; width: 80px; height: 24px;
+        background: browse-hit.has-hover ? Theme.hover : Theme.tint; border-radius: Theme.small;
+        Caption { horizontal-alignment: center; color: Theme.accent; text: @tr("group-icon" => "图标库"); }
+        accessible-role: button; accessible-label: @tr("group-icon" => "图标库");
+        browse-hit := TouchArea { mouse-cursor: pointer; clicked => {root.browse();} }
+    }
+    Rectangle {
         x: parent.width - self.width; y: 0; width: 90px; height: 24px;
         Caption { x: 0; width: parent.width; horizontal-alignment: right; font-size: 13px;
-            color: Theme.accent; text: root.badge.picture.width > 0 ? @tr("group-icon" => "更换图片…") : @tr("group-icon" => "从本地导入…"); }
+            color: Theme.accent; text: root.badge.picture.width > 0 && root.badge.symbol == "" ? @tr("group-icon" => "更换图片…") : @tr("group-icon" => "从本地导入…"); }
         accessible-role: button; accessible-label: @tr("group-icon" => "导入图标");
         TouchArea { mouse-cursor: pointer; clicked => {root.import-icon();} }
     }
@@ -47,7 +56,8 @@ export component IconPicker inherits Rectangle {
         border-radius: min(8px,Theme.corner); border-width: chosen ? 1px : 0px; border-color: root.ink;
         accessible-role: button; accessible-label: name;
         if !self.custom: Glyph { size: 20px; source: Symbols.images[i]; colorize: parent.chosen ? root.ink : Theme.text; }
-        if self.custom && root.badge.picture.width > 0: Image { source: root.badge.picture; width: 24px; height: 24px; image-fit: contain; }
+        if self.custom && root.badge.symbol != "": Glyph { size: 21px; source: root.badge.picture; colorize: root.ink; }
+        if self.custom && root.badge.picture.width > 0 && root.badge.symbol == "": Image { source: root.badge.picture; width: 24px; height: 24px; image-fit: contain; }
         if self.custom && root.badge.picture.width == 0: Glyph { size: 19px; source: @image-url("../assets/icons/plus.svg"); colorize: Theme.accent; }
         hit := TouchArea {
             mouse-cursor: pointer;

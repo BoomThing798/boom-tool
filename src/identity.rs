@@ -1,4 +1,5 @@
 //! 重新收纳必须匹配已登记的文件身份。文件名、内容相同均不能代替原件身份。
+pub(crate) mod replica;
 use crate::relocate;
 use std::{
     fs::{self, File},

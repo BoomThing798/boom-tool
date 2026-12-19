@@ -57,6 +57,12 @@ pub fn roots() -> Vec<PathBuf> {
         .collect()
 }
 
+pub fn public() -> Option<PathBuf> {
+    unsafe { SHGetKnownFolderPath(&FOLDERID_PublicDesktop, KF_FLAG_DEFAULT, None) }
+        .ok()
+        .and_then(take_path)
+}
+
 pub fn personal() -> Option<PathBuf> {
     unsafe { SHGetKnownFolderPath(&FOLDERID_Desktop, KF_FLAG_DEFAULT, None) }
         .ok()

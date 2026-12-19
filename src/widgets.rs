@@ -293,6 +293,7 @@ impl Widget {
             .iter()
             .map(|tab| {
                 self.ui.set_sample(tab.title.clone());
+                self.ui.set_sample_count(tab.entries.row_count() as i32);
                 self.ui.get_measured()
             })
             .collect();

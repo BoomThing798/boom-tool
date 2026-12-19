@@ -1241,3 +1241,43 @@ msgstr "Hover over the edge to reveal the box"
 msgctxt "widget"
 msgid "监控显示项"
 msgstr "Visible metrics"
+
+msgctxt "group-icon"
+msgid "图标库"
+msgstr "Icon library"
+
+msgctxt "library"
+msgid "返回"
+msgstr "Back"
+
+msgctxt "library"
+msgid "搜索图标，如 游戏、文件夹、music"
+msgstr "Search icons, e.g. game, folder or music"
+
+msgctxt "library"
+msgid "没有找到图标，试试其他关键词"
+msgstr "No icons found. Try another keyword."
+
+msgctxt "settings"
+msgid "个人桌面还原原件，公共快捷方式显示个人副本。"
+msgstr "Return personal items and show private copies of public shortcuts."
+
+msgctxt "settings"
+msgid "智能恢复"
+msgstr "Smart"
+
+msgctxt "settings"
+msgid "原位恢复"
+msgstr "Originals"
+
+msgctxt "settings"
+msgid "保留收纳"
+msgstr "Keep stored"
+
+msgctxt "settings"
+msgid "异常退出自动恢复"
+msgstr "Recover after a crash"
+
+msgctxt "settings"
+msgid "崩溃时使用智能恢复，保留收纳模式除外。"
+msgstr "Use Smart recovery after a crash unless Keep stored is selected."

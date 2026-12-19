@@ -24,6 +24,7 @@ fn close(w: &AppWindow) {
 }
 fn create(w: &AppWindow) -> Result<ToolWindow, String> {
     let ui = ToolWindow::new().map_err(|e| e.to_string())?;
+    crate::icon_library::bind(&ui);
     crate::window_paint::watch(ui.window());
     ui.set_colors(w.get_colors());
     ui.set_data_path(w.get_data_path());

@@ -1,3 +1,4 @@
+import { LibraryPanel } from "icon-library.slint";
 import { Badge, IconPicker, GroupIcon } from "group-icon.slint";
 import { ScrollView } from "std-widgets.slint";
 import { Theme, Caption, Action, Glyph, Mark } from "controls.slint";
@@ -70,11 +71,12 @@ export component Dialogs inherits Rectangle {
 
     background: #17234247;
     private property <string> original-name;
+    in-out property <bool> browsing;
     init => {
         if root.page == 2 { root.original-name = root.draft; }
         if root.page > 2 { keys.focus(); }
     }
-    changed page => { if root.page > 2 { keys.focus(); } }
+    changed page => { root.browsing = false; if root.page > 2 { keys.focus(); } }
     keys := FocusScope {
         key-pressed(e) => {
             if e.text == Key.Escape { root.page = 0; return accept; }
@@ -104,7 +106,13 @@ export component Dialogs inherits Rectangle {
             accessible-label: @tr("dialogs" => "关闭"); clicked => { root.page = 0; }
         }
 
-        if root.page == 1 || root.page == 2: Rectangle {
+        if root.browsing: LibraryPanel {
+            x: 24px; y: 62px; width: parent.width - 48px; height: parent.height - self.y - 22px;
+            ink: root.colors[root.tone]; current: root.badge.kind < 0 ? root.badge.symbol : "";
+            picked(icon) => {root.badge = icon; root.browsing = false;}
+            cancel => {root.browsing = false;}
+        }
+        if !root.browsing && (root.page == 1 || root.page == 2): Rectangle {
             x: 24px; y: 62px; width: parent.width - 48px; height: parent.height - self.y - 22px;
             Caption { x: 0px; y: 0px; height: 20px; text: root.adding-tab ? @tr("dialogs" => "标签名称") : @tr("dialogs" => "格子名称"); color: Theme.ink; font-weight: 600; }
             Caption { y: 0px; height: 20px; width: parent.width; horizontal-alignment: right; text: @tr("dialogs" => "最多 18 个字符"); color: Theme.muted; font-size: 12px; }
@@ -129,6 +137,7 @@ export component Dialogs inherits Rectangle {
             }
             IconPicker {
                 x: 0px; y: 164px; width: parent.width; badge <=> root.badge;
+                browse => { root.browsing = true; }
                 ink: root.colors[root.tone]; import-icon => { root.command("import-icon"); }
             }
             if root.page == 1: Caption {
