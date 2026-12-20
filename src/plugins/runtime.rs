@@ -7,6 +7,9 @@ impl Plugins {
     }
     pub fn tick(&mut self, w: &AppWindow, db: &Storage, boxes: &[Widget]) -> Outcome {
         self.poll(w);
+        if self.taskbar.poll(db) {
+            self.sync(w);
+        }
         if self.meter.sample(w)
             && let Some(b) = boxes.iter().find(|b| b.id == crate::monitor::ID)
         {

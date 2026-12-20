@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths-ignore:
       - 'plugins/**'
+      - 'website/**'
   workflow_dispatch:
 permissions:
   contents: write
@@ -39,6 +40,8 @@ jobs:
         if: steps.version.outputs.tag
         run: |
           rustup default stable
+          cargo test --release --locked --manifest-path taskbar/Cargo.toml
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           cargo test --release --locked
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           cargo build --release --locked

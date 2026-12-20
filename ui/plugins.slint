@@ -17,14 +17,19 @@ export component PluginCenter inherits Rectangle {
         for p[i] in root.plugins: Rectangle {
             x:0;y:i*60px;height:55px;width:root.width - 13px;background:Theme.paper;border-radius:Theme.small;
             Rectangle {x:10px;y:12px;width:4px;height:30px;border-radius:2px;background:p.enabled ? Theme.accent : Theme.line;}
-            Caption { x:24px;y:6px;height:22px;width:parent.width - 259px; text:p.name+"   "+p.version;color:Theme.ink;font-weight:600; }
-            Caption { x:24px;y:27px;height:21px;width:parent.width - (p.newer ? 255px : 185px);text:p.hint; font-size:11px;color:Theme.muted; }
+            Caption { x:24px;y:6px;height:22px;width:parent.width - (p.key=="boom-taskbar" ? 344px : 259px); text:p.name+"   "+p.version;color:Theme.ink;font-weight:600; }
+            Caption { x:24px;y:27px;height:21px;width:parent.width - (p.key=="boom-taskbar" ? 344px : p.newer ? 255px : 185px);text:p.hint; font-size:11px;color:Theme.muted; }
             if !p.installed: Action { x:parent.width - 88px;width:78px;height:30px;primary:true;label:@tr("plugins" => "安装");clicked=>{root.command("install/"+p.key);} }
             if p.installed: Rectangle {
+                if p.key=="boom-taskbar" && p.enabled: Action { x:parent.width - 316px;width:71px;height:30px;label:@tr("plugins" => "偏好设置");clicked=>{root.removing="";root.command("settings/"+p.key);} }
+                if p.key=="boom-taskbar": Action { x:parent.width - 241px;width:70px;height:30px;tint:root.removing==p.key ? #ed6464 : Theme.muted;
+                    label:root.removing==p.key ? @tr("plugins" => "确认重置") : @tr("plugins" => "重置");
+                    clicked=>{if root.removing==p.key {root.removing="";root.command("reset/"+p.key);} else {root.removing=p.key;}} }
+                if p.key=="boom-taskbar": Action { x:parent.width - 167px;width:77px;height:30px;label:@tr("plugins" => "切换模式");clicked=>{root.command("mode/"+p.key);} }
                 if p.newer: Action {x:parent.width - 229px;width:70px;height:30px;primary:true;label:@tr("plugins" => "更新");clicked=>{root.command("update/"+p.key);} }
-                Action {x:parent.width - 155px;width:68px;height:30px;selected:p.enabled;label:p.enabled ? @tr("plugins" => "停用") : @tr("plugins" => "启用");
+                Action {x:parent.width - (p.key=="boom-taskbar" ? 83px : 155px);width:68px;height:30px;selected:p.enabled;label:p.enabled ? @tr("plugins" => "停用") : @tr("plugins" => "启用");
                     clicked=>{root.removing="";root.command("toggle/"+p.key);} }
-                Action {x:parent.width - 83px;width:78px;height:30px;tint:root.removing==p.key ? #ed6464 : Theme.muted;
+                if p.key!="boom-taskbar": Action {x:parent.width - 83px;width:78px;height:30px;tint:root.removing==p.key ? #ed6464 : Theme.muted;
                     label:root.removing==p.key ? @tr("plugins" => "确认卸载") : @tr("plugins" => "卸载");
                     clicked=>{if root.removing==p.key {root.removing="";root.command("remove/"+p.key);} else {root.removing=p.key;}} }
             }

@@ -1,4 +1,5 @@
 fn main() {
+    bundle_taskbar();
     println!("cargo:rerun-if-changed=lang");
     let config = slint_build::CompilerConfiguration::new()
         .with_bundled_translations("lang")
@@ -25,4 +26,35 @@ fn main() {
             .compile()
             .unwrap();
     }
+}
+
+fn bundle_taskbar() {
+    for path in ["taskbar/Cargo.toml", "taskbar/Cargo.lock", "taskbar/src"] {
+        println!("cargo:rerun-if-changed={path}");
+    }
+    // Separate target directory avoids re-entering the parent Cargo build lock.
+    let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
+    let target = std::env::var("TARGET").unwrap();
+    let status = std::process::Command::new(std::env::var_os("CARGO").unwrap())
+        .args([
+            "build",
+            "--locked",
+            "--release",
+            "--manifest-path",
+            "taskbar/Cargo.toml",
+            "--target",
+            &target,
+            "--target-dir",
+        ])
+        .arg(out.join("component"))
+        .status()
+        .expect("build taskbar");
+    assert!(status.success(), "taskbar build failed");
+    std::fs::copy(
+        out.join("component")
+            .join(target)
+            .join("release/boom-taskbar.exe"),
+        out.join("boom-taskbar.exe"),
+    )
+    .unwrap();
 }

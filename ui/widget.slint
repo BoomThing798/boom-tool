@@ -189,8 +189,8 @@ export component BoxWindow inherits Window {
     out property <length> measured: ceil(probe.preferred-width / 1px) * 1px + (root.title-icon ? 37px : 20px) + (root.counts ? count-probe.width + 5px : 0px);
     in property <[length]> tab-widths;
     in property <length> strip-width;
-    pure callback arrange([length],length,int) -> [TabSpan];
-    out property <[TabSpan]> spans: root.arrange(tab-widths,strip-end - 7px,sort-page >= 0 ? sort-page : active-tab);
+    pure callback arrange([length],length,int,length) -> [TabSpan];
+    out property <[TabSpan]> spans: root.arrange(tab-widths,strip-end - 7px,sort-page >= 0 ? sort-page : active-tab,head.trim);
     in-out property <int> editing-id: -1;
     in-out property <string> draft;
     private property <length> edit-left;
@@ -302,7 +302,11 @@ export component BoxWindow inherits Window {
             opacity: root.merge-progress > 0 ? 0 : 1;
             y: 0; height: root.folded ? parent.height : 43px;
             private property <length> available: plus.x - 10px;
-            private property <bool> more: root.strip-width > available;
+            // Font metrics can push the last tab just past the edge. Reclaim padding
+            // before reserving space for paging, keeping text and hit spans aligned.
+            out property <length> trim: root.strip-width > available
+                && root.strip-width <= available + root.tabs.length * 4px ? 2px : 0px;
+            private property <bool> more: root.strip-width > available && trim == 0px;
             if root.title-icon && !root.tabbed: GroupIcon { x: 16px; size: 16px; badge: root.group.badge; ink: root.group.tone; }
             label := Text {
                 visible: !root.tabbed; x: root.title-icon ? 40px : 16px; width: max(18px,min(self.preferred-width,plus.x - self.x - (root.counts && root.width > 255px ? 42px : 5px)));
@@ -327,14 +331,15 @@ export component BoxWindow inherits Window {
                 private property <bool> selected: tab.id == root.shown.id;
                 opacity: root.sorting == i ? 0.38 : 1;
                 background: selected ? root.ink.with-alpha(0.105) : tab-hit.has-hover ? root.ink.with-alpha(0.06) : transparent;
-                if root.title-icon: GroupIcon { x: 8px; size: 14px; badge: tab.badge; ink: tab.tone; }
+                if root.title-icon: GroupIcon { x: 8px - head.trim; size: 14px; badge: tab.badge; ink: tab.tone; }
                 tag := CountTag {
                     count: tab.entries.length; tone: tab.tone; active: parent.selected;
-                    x: parent.width - self.width - 7px;
-                    visible: root.counts && self.x >= (root.title-icon ? 42px : 26px);
+                    x: parent.width - self.width - 7px + head.trim;
+                    visible: root.counts && self.x + head.trim >= (root.title-icon ? 42px : 26px);
                 }
                 Text {
-                    x: root.title-icon ? 26px : 10px; width: max(0px,(tag.visible ? tag.x - 5px : parent.width - 9px) - self.x);
+                    x: (root.title-icon ? 26px : 10px) - head.trim;
+                    width: max(0px,(tag.visible ? tag.x - 5px : parent.width - 9px + head.trim) - self.x);
                     text: tab.title; font-size: 13px; font-weight: parent.selected ? 600 : 400;
                     color: parent.selected ? root.ink : root.ink.with-alpha(0.72); overflow: elide;
                 }

@@ -1,4 +1,4 @@
-import { Glyph, Theme, Caption } from "controls.slint";
+import { Action, Glyph, Theme, Caption } from "controls.slint";
 
 export struct Badge { kind: int, picture: image, symbol: string }
 
@@ -33,12 +33,12 @@ export component IconPicker inherits Rectangle {
     callback browse;
     height: 108px;
     Caption { x: 0; y: 0; height: 23px; text: @tr("group-icon" => "格子图标"); font-weight: 600; color: Theme.ink; }
-    Rectangle {
-        x: parent.width - 185px; y: 0; width: 80px; height: 24px;
-        background: browse-hit.has-hover ? Theme.hover : Theme.tint; border-radius: Theme.small;
-        Caption { horizontal-alignment: center; color: Theme.accent; text: @tr("group-icon" => "图标库"); }
-        accessible-role: button; accessible-label: @tr("group-icon" => "图标库");
-        browse-hit := TouchArea { mouse-cursor: pointer; clicked => {root.browse();} }
+    // 末尾两个位置留给图标库，保留内置图标和自定义图标的编号。
+    private property <length> step: (self.width - 35px) / 8;
+    Action {
+        x: 7 * root.step; y: 71px; width: parent.width - self.x; height: 35px;
+        label: @tr("group-icon" => "更多图标"); selected: true;
+        clicked => { root.browse(); }
     }
     Rectangle {
         x: parent.width - self.width; y: 0; width: 90px; height: 24px;
@@ -49,7 +49,7 @@ export component IconPicker inherits Rectangle {
     }
     for name[i] in Symbols.labels: Rectangle {
         width: 35px; height: 35px;
-        x: mod(i,8)*(parent.width - self.width)/7; y: 30px + floor(i/8)*41px;
+        x: mod(i,9) * root.step; y: 30px + floor(i/9)*41px;
         private property <bool> custom: i == Symbols.images.length;
         private property <bool> chosen: root.badge.kind == (custom ? -1 : i);
         background: chosen ? root.ink.with-alpha(0.16) : hit.has-hover ? Theme.hover : transparent;

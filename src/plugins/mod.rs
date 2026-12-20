@@ -2,6 +2,7 @@
 mod center;
 mod package;
 mod runtime;
+mod taskbar;
 use crate::{AppWindow, i18n::choose, storage::Storage, workspace::Outcome};
 use package::{Input, Package};
 use rhai::{AST, Engine};
@@ -16,6 +17,7 @@ struct Loaded {
     clicks: i64,
 }
 pub struct Plugins {
+    taskbar: taskbar::Taskbar,
     engine: Engine,
     loaded: BTreeMap<String, Loaded>,
     available: Vec<Package>,
@@ -48,6 +50,7 @@ impl Plugins {
             );
         }
         Ok(Self {
+            taskbar: taskbar::Taskbar::open(db)?,
             engine,
             loaded,
             available,
@@ -99,6 +102,9 @@ impl Plugins {
     }
     pub fn sample_history(&mut self) {
         self.clipboard.sample();
+    }
+    pub fn shutdown(&mut self) -> Outcome {
+        self.taskbar.stop()
     }
     pub fn enabled(&self, id: i64) -> bool {
         self.loaded

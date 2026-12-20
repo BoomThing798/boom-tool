@@ -231,9 +231,10 @@ pub fn arrange(
     widths: slint::ModelRc<f32>,
     available: f32,
     active: i32,
+    inset_trim: f32,
 ) -> slint::ModelRc<crate::TabSpan> {
     use slint::Model;
-    let widths: Vec<_> = widths.iter().collect();
+    let widths: Vec<_> = widths.iter().map(|width| width - 2. * inset_trim).collect();
     let mut spans = vec![crate::TabSpan::default(); widths.len()];
     let mut start = active.max(0) as usize;
     if let Some(&current) = widths.get(start) {
@@ -309,16 +310,30 @@ mod tests {
     }
 
     #[test]
+    fn compact_tabs_keep_both_drag_targets_after_rename() {
+        use slint::Model;
+        for active in [0, 1] {
+            let widths = slint::ModelRc::new(slint::VecModel::from(vec![113., 127.]));
+            let spans = arrange(widths, 242.2, active, 2.);
+            let a = spans.row_data(0).unwrap();
+            let b = spans.row_data(1).unwrap();
+            assert_eq!((a.left, a.size), (7., 109.));
+            assert_eq!((b.left, b.size), (119., 123.));
+            assert!(b.left + b.size <= 7. + 242.2);
+        }
+    }
+
+    #[test]
     fn fit_tabs_to_text_and_keep_active_visible() {
         use slint::Model;
         let widths = slint::ModelRc::new(slint::VecModel::from(vec![52., 102., 83.]));
-        let spans = arrange(widths.clone(), 200., 0);
+        let spans = arrange(widths.clone(), 200., 0, 0.);
         assert_eq!(spans.row_data(1).unwrap().left, 62.);
         assert_eq!(spans.row_data(1).unwrap().size, 102.);
-        let narrow = arrange(widths.clone(), 90., 1);
+        let narrow = arrange(widths.clone(), 90., 1, 0.);
         assert_eq!(narrow.row_data(1).unwrap().size, 90.);
         assert_eq!(narrow.row_data(0).unwrap().size, 0.);
-        let last = arrange(widths, 200., 2);
+        let last = arrange(widths, 200., 2, 0.);
         assert_eq!(last.row_data(1).unwrap().left, 7.);
         assert_eq!(last.row_data(2).unwrap().size, 83.);
     }

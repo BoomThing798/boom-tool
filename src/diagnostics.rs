@@ -294,6 +294,12 @@ impl Check {
         let spans = r.boxes[0].ui.get_spans();
         let a = spans.row_data(0).unwrap();
         let b = spans.row_data(1).unwrap();
+        if a.size <= 0. || b.size <= 0. || a.left + a.size > b.left {
+            return Err(format!(
+                "改名后标签拖放区域不可用，宽度为 {}、{}",
+                a.size, b.size
+            ));
+        }
         let from_x = a.left + a.size * 0.5;
         let to_x = b.left + b.size * 0.5;
         Self::send_pointer(w, r, app, 0, 42., 60.)?;
@@ -424,7 +430,8 @@ impl Check {
             )
             .map_err(|e| e.to_string())
         };
-        click(247., 190.);
+        snapshot("icon-picker.png")?;
+        click(356., 266.);
         snapshot("icon-library.png")?;
         click(387., 29.);
         snapshot("icon-license.png")?;
@@ -497,13 +504,15 @@ impl Check {
             if dc.is_null() {
                 return Err("无法读取窗口画面".into());
             }
+            // 圆角随逻辑像素缩放。侧边仍要命中 damage_margin 写入的物理坐标。
+            let inset = (10. * window.scale_factor()).ceil() as i32;
             let pixels = [
-                (10, 10),
-                (x - 10, 10),
+                (inset, inset),
+                (x - inset, inset),
                 (10, y / 2),
                 (x - 10, y / 2),
-                (10, y - 10),
-                (x - 10, y - 10),
+                (inset, y - inset),
+                (x - inset, y - inset),
             ]
             .map(|(a, b)| GetPixel(dc, a, b));
             ReleaseDC(hwnd, dc);
@@ -586,6 +595,16 @@ impl Check {
                 app.preference(w, "language", 0)?;
             }
             if self.phase == 38 {
+                {
+                    if !w
+                        .get_plugins()
+                        .row_data(0)
+                        .is_some_and(|p| p.key == "boom-taskbar" && p.installed && !p.enabled)
+                    {
+                        return Err("Built-in taskbar must start disabled".into());
+                    }
+                    app.command(w, "plugin/toggle/boom-taskbar")?;
+                }
                 for id in ["clock", "clipboard"] {
                     app.command(w, &format!("plugin/install/{id}"))?;
                     app.command(w, &format!("plugin/toggle/{id}"))?;
@@ -639,6 +658,19 @@ impl Check {
                 }
                 for id in ["clock", "clipboard"] {
                     app.command(w, &format!("plugin/remove/{id}"))?;
+                }
+                {
+                    if !w.get_plugins().row_data(0).is_some_and(|p| p.enabled) {
+                        return Err("Taskbar process stopped unexpectedly".into());
+                    }
+                    app.command(w, "plugin/toggle/boom-taskbar")?;
+                    if w.get_plugins()
+                        .row_data(0)
+                        .is_none_or(|p| !p.installed || p.enabled)
+                    {
+                        return Err("Taskbar disable failed".into());
+                    }
+                    let _ = writeln!(file, "standalone taskbar lifecycle verified");
                 }
                 w.set_modal(0);
             }

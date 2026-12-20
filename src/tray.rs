@@ -375,6 +375,16 @@ mod win {
                     }
                 }
                 SetForegroundWindow(self.hwnd);
+                // Keep the notification grid visible below its context menu.
+                let panel = WindowFromPoint(point);
+                let mut class = [0u16; 32];
+                let len = GetClassNameW(panel, class.as_mut_ptr(), class.len() as i32);
+                let mut bounds = windows_sys::Win32::Foundation::RECT::default();
+                if class[..len as usize].iter().copied().eq("Boom.Dock.Panel".encode_utf16())
+                    && GetWindowRect(panel, &mut bounds) != 0
+                {
+                    point.y = bounds.top - 4;
+                }
                 let choice = TrackPopupMenu(
                     menu,
                     TPM_NONOTIFY | TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_BOTTOMALIGN,

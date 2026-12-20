@@ -11,7 +11,7 @@ impl Plugins {
         if !self.enabled(CLIP) {
             self.clipboard = Default::default();
         }
-        let mut rows = vec![];
+        let mut rows = vec![self.taskbar.row()];
         for p in self.available.iter().chain(
             self.loaded
                 .values()
@@ -115,6 +115,12 @@ impl Plugins {
             self.change(db, &id, Some(p))?;
         } else {
             let (action, id) = cmd.split_once('/').ok_or("Plugin action")?;
+            if id == "boom-taskbar" {
+                let result = self.taskbar.command(db, action);
+                self.sync(w);
+                w.set_plugin_status("".into());
+                return result;
+            }
             match action {
                 "install" | "update" => {
                     let p = self

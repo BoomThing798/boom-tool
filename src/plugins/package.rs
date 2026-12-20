@@ -69,6 +69,7 @@ impl Package {
     }
     pub fn compile(&self, e: &Engine) -> Result<AST, String> {
         if self.api != 1
+            || self.id == "boom-taskbar"
             || self.id.is_empty()
             || self.id.len() > 48
             || !self

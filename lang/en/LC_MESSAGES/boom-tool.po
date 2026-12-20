@@ -1135,6 +1135,22 @@ msgid "确认卸载"
 msgstr "Confirm"
 
 msgctxt "plugins"
+msgid "切换模式"
+msgstr "Mode"
+
+msgctxt "plugins"
+msgid "偏好设置"
+msgstr "Settings"
+
+msgctxt "plugins"
+msgid "重置"
+msgstr "Reset"
+
+msgctxt "plugins"
+msgid "确认重置"
+msgstr "Confirm"
+
+msgctxt "plugins"
 msgid "卸载"
 msgstr "Uninstall"
 
@@ -1245,6 +1261,10 @@ msgstr "Visible metrics"
 msgctxt "group-icon"
 msgid "图标库"
 msgstr "Icon library"
+
+msgctxt "group-icon"
+msgid "更多图标"
+msgstr "More icons"
 
 msgctxt "library"
 msgid "返回"

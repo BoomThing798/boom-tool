@@ -135,6 +135,9 @@ fn run() -> Outcome {
     let timer = runtime::driver::start(&ui, state.clone(), layers, welcome);
     let result = slint::run_event_loop_until_quit().map_err(|e| e.to_string());
     timer.stop();
+    if let Err(error) = state.borrow_mut().plugins.shutdown() {
+        eprintln!("{error}");
+    }
     while let Some((_, result)) = jobs.next(true) {
         if let Err(e) = result {
             eprintln!("{e}");
