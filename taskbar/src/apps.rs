@@ -202,7 +202,7 @@ impl Apps {
             }
         }
     }
-    pub unsafe fn click(&self, i: usize) {
+    pub unsafe fn click(&self, i: usize, owner: HWND, en: bool) {
         let Some(app) = self.list.get(i) else { return };
         let mut hwnd = app.hwnd;
         if hwnd == GetForegroundWindow() {
@@ -212,21 +212,11 @@ impl Apps {
             }
         }
         if hwnd.is_null() {
-            ShellExecuteW(
-                std::ptr::null_mut(),
-                std::ptr::null(),
-                wide(app.path.as_os_str()).as_ptr(),
-                std::ptr::null(),
-                std::ptr::null(),
-                SW_SHOWNORMAL,
-            );
-        } else if GetForegroundWindow() == hwnd {
+            activation::launch(owner, &app.path, en);
+        } else if GetForegroundWindow() == hwnd && IsIconic(hwnd) == 0 {
             ShowWindowAsync(hwnd, SW_MINIMIZE);
         } else {
-            if IsIconic(hwnd) != 0 {
-                ShowWindowAsync(hwnd, SW_RESTORE);
-            }
-            SetForegroundWindow(hwnd);
+            activation::activate(owner, hwnd, &app.path, en);
         }
     }
 }

@@ -18,6 +18,7 @@ use windows_sys::{
         },
     },
 };
+mod activation;
 mod app_menu;
 mod apps;
 mod avoid;
@@ -443,7 +444,7 @@ impl State {
                             0 => self.toggle_panel(h, false),
                             draw::TRAY => self.toggle_panel(h, true),
                             draw::MORE => self.toggle_more(h),
-                            2.. => self.apps.click((end - 2) as usize),
+                            2.. => self.apps.click((end - 2) as usize, h, self.english),
                             _ => {}
                         }
                     } else if start >= 2 && end >= 2 {

@@ -801,7 +801,7 @@ impl State {
             self.close_panel(owner);
             if more {
                 if let Some(i) = self.apps.list.iter().position(|item| item.path == path) {
-                    self.apps.click(i);
+                    self.apps.click(i, owner, self.english);
                 }
                 return Some(0);
             }

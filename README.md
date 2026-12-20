@@ -4,6 +4,8 @@
 
 <p align="center">用标签格子整理 Windows 桌面，把常用文件和今天的待办放在手边。</p>
 
+启动时默认请求 Windows 管理员权限，以便 Dock 恢复同样以管理员身份运行的窗口。取消主程序的授权提示可继续以普通权限启动。若从资源管理器拖入文件受限，请退出后从普通终端运行 `Boom-Desktop-x64.exe --standard`（免安装版）。
+
 <p align="center">
   <a href="https://github.com/BoomThing798/boom-tool/releases/latest/download/Boom-Desktop-Setup-x64.exe"><strong>下载 Windows x64 安装包</strong></a> ·
   <a href="https://github.com/BoomThing798/boom-tool/releases/latest/download/Boom-Desktop-x64.exe">免安装版</a> ·

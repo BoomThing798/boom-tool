@@ -13,6 +13,8 @@ mod download;
 mod drag_preview;
 mod drop_jobs;
 mod drop_target;
+#[cfg(windows)]
+mod elevation;
 mod group_icon;
 mod i18n;
 mod icon_library;
@@ -71,6 +73,10 @@ fn report(w: &AppWindow, result: Outcome) {
 }
 
 fn run() -> Outcome {
+    #[cfg(windows)]
+    if elevation::handoff()? {
+        return Ok(());
+    }
     if std::env::args_os().any(|a| a == "--quit") {
         return tray::request_exit();
     }

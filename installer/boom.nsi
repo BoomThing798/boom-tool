@@ -1,5 +1,5 @@
 Unicode true
-RequestExecutionLevel user
+RequestExecutionLevel highest
 !include "MUI2.nsh"
 Name "Boom Desktop"
 OutFile "..\dist\Boom-Desktop-Setup-x64.exe"

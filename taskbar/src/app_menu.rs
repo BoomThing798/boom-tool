@@ -140,16 +140,7 @@ impl State {
             GetWindowThreadProcessId(wnd, &mut now) != 0 && now == pid
         };
         match action {
-            LAUNCH => {
-                ShellExecuteW(
-                    owner,
-                    null(),
-                    apps::wide(path.as_os_str()).as_ptr(),
-                    null(),
-                    null(),
-                    SW_SHOWNORMAL,
-                );
-            }
+            LAUNCH => activation::launch(owner, &path, en),
             PIN => {
                 if pinned {
                     self.apps.pins.remove(index);
@@ -170,10 +161,7 @@ impl State {
                     .copied()
                     .filter(|w| current(*w))
                 {
-                    if IsIconic(wnd) != 0 {
-                        ShowWindowAsync(wnd, SW_RESTORE);
-                    }
-                    SetForegroundWindow(wnd);
+                    activation::activate(owner, wnd, &path, en);
                 }
             }
             _ => {}
