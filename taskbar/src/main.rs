@@ -37,6 +37,7 @@ mod style;
 mod surface;
 mod tooltip;
 mod tray;
+mod tray_menu;
 mod tray_pixels;
 const RESET: u32 = WM_APP + 28;
 const PREFERENCES: u32 = WM_APP + 29;
@@ -65,6 +66,7 @@ struct State {
     created: u32,
     english: bool,
     tray_cache: Vec<tray::Item>,
+    tray_dispatch: tray::Dispatch,
     native_open: bool,
     replace: bool,
     dir: PathBuf,
@@ -83,6 +85,24 @@ unsafe extern "system" fn changed(
 ) {
     let hwnd = WINDOW.load(Ordering::Relaxed) as HWND;
     if hwnd.is_null() {
+        return;
+    }
+    // Explorer may slide an already visible taskbar without a second SHOW.
+    if obj == 0
+        && matches!(event, EVENT_OBJECT_SHOW | EVENT_OBJECT_LOCATIONCHANGE)
+        && !source.is_null()
+        && source == FindWindowW(w!("Shell_TrayWnd"), null())
+    {
+        STATE.with(|cell| {
+            if let Ok(state) = cell.try_borrow() {
+                if let Some(s) = state.as_ref() {
+                    s.tray_dispatch.shell_shown(s.replace, s.native_open);
+                }
+            } else {
+                // During icon dispatch the UI may be inside a nested message loop.
+                PostMessageW(hwnd, tray::SHELL_SHOWN, 0, 0);
+            }
+        });
         return;
     }
     if event == EVENT_SYSTEM_FOREGROUND
@@ -104,9 +124,6 @@ unsafe extern "system" fn changed(
     }
     if obj == 0 {
         SetTimer(hwnd, 1, 85, None);
-        if event == EVENT_OBJECT_SHOW && source == FindWindowW(w!("Shell_TrayWnd"), null()) {
-            SetTimer(hwnd, 8, 80, None);
-        }
         if event == EVENT_SYSTEM_FOREGROUND
             && (source == GetShellWindow()
                 || source == GetAncestor(DESKTOP_LIST.load(Ordering::Relaxed) as HWND, GA_ROOT))
@@ -357,12 +374,14 @@ impl State {
                     self.close_panel(h);
                 }
             }
-            WM_TIMER if p == 8 => {
-                KillTimer(h, 8);
+            tray::SHELL_SHOWN => {
+                self.tray_dispatch
+                    .shell_shown(self.replace, self.native_open);
+            }
+            WM_TIMER if p == tray::RESTORE => {
+                KillTimer(h, tray::RESTORE);
+                self.tray_dispatch.finish();
                 if self.replace && !self.native_open {
-                    if native::visible() {
-                        self.tray_cache = tray::icons(&self.tray_cache);
-                    }
                     native::suppress();
                 }
             }
@@ -601,6 +620,7 @@ unsafe fn run(dir: PathBuf, replace: bool, preview: bool, english: bool) -> bool
         preview,
         created: RegisterWindowMessageW(w!("TaskbarCreated")),
         tray_cache: if replace { tray::icons(&[]) } else { vec![] },
+        tray_dispatch: tray::Dispatch::default(),
         native_open: false,
         replace,
         english,
@@ -612,7 +632,7 @@ unsafe fn run(dir: PathBuf, replace: bool, preview: bool, english: bool) -> bool
         RegisterHotKey(h, 1, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, VK_ESCAPE as _);
     }
     if replace {
-        SetTimer(h, 8, 450, None);
+        SetTimer(h, tray::RESTORE, 450, None);
     }
     s.arrange(h);
     s.refresh(h);

@@ -6,6 +6,8 @@ impl Runtime {
             w.window().set_minimized(false);
         }
         w.show().map_err(|e| e.to_string())?;
+        use slint::winit_030::WinitWindowAccessor;
+        w.window().with_winit_window(|window| window.focus_window());
         crate::window_paint::redraw(w.window());
         Ok(())
     }
@@ -18,10 +20,6 @@ impl Runtime {
                 w.set_boxes_visible(true);
                 self.sync(w, app)?;
                 self.deferred = Some(cmd);
-            }
-            Action::Desktop => {
-                shell::show_desktop()?;
-                w.set_boxes_visible(true);
             }
             Action::Toggle => {
                 if app.cat.pinned.is_empty() {

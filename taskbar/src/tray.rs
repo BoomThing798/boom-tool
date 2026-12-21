@@ -1,6 +1,7 @@
 //! Read the actual Explorer notification toolbar on demand, including the
 //! overflow toolbar. No process memory, injected hooks or simulated Win+B.
 use super::*;
+
 use tiny_skia::Pixmap;
 use windows::{
     core::Interface,
@@ -10,6 +11,68 @@ use windows::{
     },
 };
 use windows_sys::Win32::Storage::Xps::{PrintWindow, PW_CLIENTONLY};
+
+#[path = "tray_callback.rs"]
+mod callback;
+
+pub const RESTORE: usize = 8;
+pub const SHELL_SHOWN: u32 = WM_APP + 64;
+
+// The panel may be destroyed on a double click. The Dock owns the timer.
+#[derive(Default)]
+pub struct Dispatch {
+    pending: bool,
+}
+impl Dispatch {
+    pub unsafe fn send(
+        &mut self,
+        dock: HWND,
+        replace: bool,
+        item: &Item,
+        right: bool,
+        double: bool,
+    ) {
+        let temporary = replace && (item.prepare_input() || self.pending);
+        if !item.valid() || (!right && callback::left(item, double)) {
+            if temporary {
+                KillTimer(dock, RESTORE);
+                self.finish();
+                native::suppress();
+            }
+            return;
+        }
+        item.click(right, double);
+        if temporary {
+            self.pending = SetTimer(dock, RESTORE, 32, None) != 0;
+            if !self.pending {
+                native::suppress();
+            }
+        }
+    }
+    pub fn shell_shown(&self, replace: bool, native_open: bool) {
+        if self.suppress_unrequested(replace, native_open) {
+            native::suppress();
+        }
+    }
+    fn suppress_unrequested(&self, replace: bool, native_open: bool) -> bool {
+        replace && !native_open && !self.pending
+    }
+    pub fn finish(&mut self) {
+        self.pending = false;
+    }
+}
+
+#[test]
+fn only_explicit_tray_interaction_can_hold_the_shell_open() {
+    let mut dispatch = Dispatch::default();
+    assert!(dispatch.suppress_unrequested(true, false));
+    assert!(!dispatch.suppress_unrequested(false, false));
+    assert!(!dispatch.suppress_unrequested(true, true));
+    dispatch.pending = true;
+    assert!(!dispatch.suppress_unrequested(true, false));
+    dispatch.finish();
+    assert!(dispatch.suppress_unrequested(true, false));
+}
 
 #[derive(Clone)]
 pub struct Item {
@@ -189,14 +252,43 @@ pub unsafe fn icons(cached: &[Item]) -> Vec<Item> {
     items
 }
 impl Item {
-    pub unsafe fn click(&self, right: bool, double: bool) {
-        if IsWindow(self.toolbar) == 0 || count(self.toolbar) != self.count {
-            return;
-        }
-        if !self.name.is_empty()
-            && accessible(self.toolbar).is_none_or(|a| label(&a, self.index) != self.name)
+    // Explorer can ignore mouse events while the notification toolbar
+    // is hidden. Keep its normal auto-hide setting and restore after dispatch.
+    unsafe fn prepare_input(&self) -> bool {
+        let shell = FindWindowW(w!("Shell_TrayWnd"), null());
+        if shell.is_null()
+            || GetAncestor(self.toolbar, GA_ROOT) != shell
+            || IsWindowVisible(shell) != 0
         {
-            return;
+            return false;
+        }
+        native::reveal();
+        for _ in 0..12 {
+            if IsWindowVisible(self.toolbar) != 0 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        true
+    }
+    pub unsafe fn origin(&self) -> POINT {
+        let mut pt = self.point;
+        ClientToScreen(self.toolbar, &mut pt);
+        pt
+    }
+    unsafe fn valid(&self) -> bool {
+        IsWindow(self.toolbar) != 0
+            && count(self.toolbar) == self.count
+            && (self.name.is_empty()
+                || accessible(self.toolbar).is_some_and(|a| label(&a, self.index) == self.name))
+    }
+    unsafe fn click(&self, right: bool, double: bool) {
+        if right {
+            let mut pid = 0;
+            let shell = GetShellWindow();
+            if !shell.is_null() && GetWindowThreadProcessId(shell, &mut pid) != 0 && pid != 0 {
+                AllowSetForegroundWindow(pid);
+            }
         }
         let l = (self.point.y as isize) << 16 | self.point.x as isize;
         let (down, up, button) = if right {

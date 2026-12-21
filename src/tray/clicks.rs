@@ -13,7 +13,7 @@ impl Clicks {
     pub fn double(&mut self) -> Action {
         self.deadline = None;
         self.ignore_release = true;
-        Action::Desktop
+        Action::Manage
     }
     // Explorer 双击后还可能补发一次 NIN_SELECT 或左键抬起。
     pub fn select(&mut self, now: Instant, interval: Duration) -> Option<Action> {
@@ -22,7 +22,7 @@ impl Clicks {
         }
         // 兼容只发送选择通知的外壳。单击只用于识别双击，超时不执行动作。
         if self.deadline.take().is_some_and(|end| now < end) {
-            return Some(Action::Desktop);
+            return Some(Action::Manage);
         }
         self.deadline = Some(now + interval);
         None
@@ -37,7 +37,7 @@ mod tests {
         let t = Instant::now();
         let d = Duration::from_millis(400);
         assert_eq!(c.select(t, d), None);
-        assert_eq!(c.double(), Action::Desktop);
+        assert_eq!(c.double(), Action::Manage);
         assert_eq!(c.select(t, d), None);
         c.down();
         assert_eq!(c.select(t + d, d), None);
@@ -57,6 +57,6 @@ mod tests {
         let t = Instant::now();
         let d = Duration::from_millis(400);
         assert_eq!(c.select(t, d), None);
-        assert_eq!(c.select(t + d / 2, d), Some(Action::Desktop));
+        assert_eq!(c.select(t + d / 2, d), Some(Action::Manage));
     }
 }

@@ -5,7 +5,8 @@ use windows_sys::Win32::UI::Input::*;
 
 pub struct Watch {
     host: HWND,
-    pub context: bool,
+    pub context: Option<tray_menu::Context>,
+    panel: HWND,
 }
 
 unsafe fn register(target: HWND) -> bool {
@@ -32,20 +33,43 @@ impl Watch {
             .unwrap_or_default() as HWND;
         Some(Self {
             host,
-            context: false,
+            context: None,
+            panel,
         })
     }
-    pub unsafe fn begin(&mut self, name: &str) {
-        self.context = true;
-        // Only delegate foreground access to our own tray owner, never all processes.
-        if name.starts_with("Boom 桌面") || name.starts_with("Boom Desktop") {
+    pub unsafe fn cancel(&mut self) {
+        if let Some(mut c) = self.context.take() {
+            c.cancel(self.panel);
+        }
+    }
+    pub unsafe fn begin(&mut self, item: &tray::Item, anchor: POINT) {
+        self.cancel();
+        self.context = Some(tray_menu::Context::new(self.panel, anchor, item.origin()));
+        self.allow_host(item);
+    }
+    pub unsafe fn allow_host(&self, item: &tray::Item) {
+        if self.host.is_null() {
+            return;
+        }
+        let id = NOTIFYICONIDENTIFIER {
+            cbSize: size_of::<NOTIFYICONIDENTIFIER>() as _,
+            hWnd: self.host,
+            uID: 1,
+            ..Default::default()
+        };
+        let mut rect = RECT::default();
+        let pt = item.origin();
+        if item.name.starts_with("Boom 桌面")
+            || item.name.starts_with("Boom Desktop")
+            || (Shell_NotifyIconGetRect(&id, &mut rect) == 0 && PtInRect(&rect, pt) != 0)
+        {
             let mut pid = 0;
             if GetWindowThreadProcessId(self.host, &mut pid) != 0 && pid != 0 {
                 AllowSetForegroundWindow(pid);
             }
         }
     }
-    pub unsafe fn outside(&self, panel: HWND, dock: HWND, input: isize) -> bool {
+    pub unsafe fn outside(&mut self, panel: HWND, dock: HWND, input: isize) -> bool {
         let mut event = RAWINPUT::default();
         let mut len = size_of::<RAWINPUT>() as u32;
         if GetRawInputData(
@@ -62,30 +86,20 @@ impl Watch {
         {
             return false;
         }
-        let mut point = POINT::default();
-        if GetCursorPos(&mut point) == 0 {
+        let pos = GetMessagePos();
+        let point = POINT {
+            x: pos as i16 as i32,
+            y: (pos >> 16) as i16 as i32,
+        };
+        self.dismiss_at(panel, dock, WindowFromPoint(point))
+    }
+    pub(super) unsafe fn dismiss_at(&mut self, panel: HWND, dock: HWND, target: HWND) -> bool {
+        if self.context.as_mut().is_some_and(|c| c.contains(target)) {
             return false;
         }
-        let target = WindowFromPoint(point);
+        self.cancel();
         if target == panel {
             return false;
-        }
-        // Leave native menu selections and submenus to their own menu loop.
-        let mut class = [0u16; 16];
-        let n = GetClassNameW(target, class.as_mut_ptr(), class.len() as i32);
-        if n == 6 && class[..6].iter().copied().eq("#32768".encode_utf16()) {
-            return false;
-        }
-        if self.context && !self.host.is_null() {
-            let tid = GetWindowThreadProcessId(self.host, null_mut());
-            let mut info = GUITHREADINFO {
-                cbSize: size_of::<GUITHREADINFO>() as _,
-                ..Default::default()
-            };
-            if tid != 0 && GetGUIThreadInfo(tid, &mut info) != 0 && info.hwndMenuOwner == self.host
-            {
-                PostMessageW(self.host, WM_CANCELMODE, 0, 0);
-            }
         }
         // The Dock handles its own toggle on button-up.
         target != dock
@@ -94,6 +108,7 @@ impl Watch {
 impl Drop for Watch {
     fn drop(&mut self) {
         unsafe {
+            self.cancel();
             register(null_mut());
         }
     }

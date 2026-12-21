@@ -63,7 +63,7 @@ impl Panel {
         matches!(&self.content,Content::Start(list) if list.overflow && !list.matches_hidden(dock,visible))
     }
     pub fn context_open(&self) -> bool {
-        self.watch.as_ref().is_some_and(|w| w.context)
+        self.watch.as_ref().is_some_and(|w| w.context.is_some())
     }
     pub fn tray(&self) -> bool {
         matches!(self.content, Content::Tray(_))
@@ -429,12 +429,7 @@ impl State {
             }
             if icons.is_empty() {
                 // On newer Explorer layouts without a toolbar, show the real tray temporarily.
-                self.native_open = self.replace;
-                native::reveal();
-                shortcut(b'B');
-                if self.replace {
-                    SetTimer(h, 9, 8000, None);
-                }
+                self.show_system_tray(h);
                 return;
             }
             // Recolour the panel copy only. Cached artwork stays theme-neutral.
@@ -582,14 +577,33 @@ impl State {
         SetFocus(hwnd);
         PostMessageW(h, draw::REDRAW, 0, 0);
     }
+    unsafe fn show_system_tray(&mut self, h: HWND) {
+        self.native_open = self.replace;
+        native::reveal();
+        shortcut(b'B');
+        if self.replace {
+            SetTimer(h, 9, 8000, None);
+        }
+    }
     unsafe fn panel_event(&mut self, h: HWND, m: u32, p: usize, l: isize) -> Option<isize> {
         let owner = WINDOW.load(Ordering::Relaxed) as HWND;
         let panel = self.panel.as_mut().filter(|v| v.hwnd == h)?;
         if m == WM_INPUT {
-            if panel.watch.as_ref().is_some_and(|w| w.outside(h, owner, l)) {
+            if panel.watch.as_mut().is_some_and(|w| w.outside(h, owner, l)) {
                 PostMessageW(owner, CLOSE, h as usize, 0);
             }
             return None;
+        }
+        if m == WM_TIMER && p == tray_menu::TIMER {
+            if let Some(ctx) = panel.watch.as_mut().and_then(|w| w.context.as_mut()) {
+                ctx.poll(h);
+            }
+            return Some(0);
+        }
+        if matches!(m, WM_LBUTTONDOWN | WM_RBUTTONDOWN) {
+            if let Some(w) = &mut panel.watch {
+                w.cancel();
+            }
         }
         if let Content::Opacity {
             value,
@@ -780,12 +794,26 @@ impl State {
                         let double = m == WM_LBUTTONDBLCLK;
                         if let Some(watch) = &mut panel.watch {
                             if right {
-                                watch.begin(&items[i].name);
+                                let mut anchor = POINT {
+                                    x: l as i16 as i32,
+                                    y: (l >> 16) as i16 as i32,
+                                };
+                                ClientToScreen(h, &mut anchor);
+                                watch.begin(&items[i], anchor);
                             } else {
-                                watch.context = false;
+                                watch.cancel();
+                                if double {
+                                    watch.allow_host(&items[i]);
+                                }
                             }
                         }
-                        items[i].click(right, double);
+                        self.tray_dispatch.send(
+                            owner,
+                            self.replace && !self.native_open,
+                            &items[i],
+                            right,
+                            double,
+                        );
                         if double {
                             self.close_panel(owner);
                         }

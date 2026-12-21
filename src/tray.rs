@@ -2,7 +2,6 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
     Toggle,
-    Desktop,
     New,
     Map,
     Manage,
@@ -303,8 +302,8 @@ mod win {
             let mut tip = [0u16; 128];
             for (slot, ch) in tip.iter_mut().zip(
                 crate::i18n::choose(
-                    "Boom 桌面 · 双击显示桌面，右键打开菜单",
-                    "Boom Desktop · Double-click to show desktop, right-click for menu",
+                    "Boom 桌面 · 双击管理图标，右键打开菜单",
+                    "Boom Desktop · Double-click to manage icons, right-click for menu",
                 )
                 .encode_utf16(),
             ) {
