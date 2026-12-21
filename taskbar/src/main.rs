@@ -39,6 +39,7 @@ mod tooltip;
 mod tray;
 mod tray_menu;
 mod tray_pixels;
+mod window_picker;
 const RESET: u32 = WM_APP + 28;
 const PREFERENCES: u32 = WM_APP + 29;
 struct State {
@@ -199,6 +200,15 @@ impl State {
         self.place(hwnd, 0);
     }
     unsafe fn hover(&mut self, h: HWND, i: i32) {
+        if i != -1
+            && self
+                .panel
+                .as_ref()
+                .and_then(|p| p.picker_index())
+                .is_some_and(|idx| i != idx as i32 + 2)
+        {
+            self.close_panel(h);
+        }
         if self.hover == i {
             return;
         }
@@ -447,7 +457,9 @@ impl State {
                 self.tip.cancel(h);
                 self.drag = self.hit(x);
                 if self.panel.as_ref().is_some_and(|p| {
-                    (p.tray() && self.drag != draw::TRAY) || (p.more() && self.drag != draw::MORE)
+                    p.picker_index().is_some()
+                        || (p.tray() && self.drag != draw::TRAY)
+                        || (p.more() && self.drag != draw::MORE)
                 }) {
                     self.close_panel(h);
                 }

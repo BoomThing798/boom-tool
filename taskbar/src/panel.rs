@@ -11,6 +11,7 @@ enum Content {
         drag: bool,
     },
     Start(launcher::Launcher),
+    Windows(window_picker::Picker),
     Tray(Vec<tray::Item>),
 }
 pub struct Panel {
@@ -56,10 +57,19 @@ impl Drop for Panel {
     }
 }
 impl Panel {
+    pub fn picker_index(&self) -> Option<usize> {
+        match &self.content {
+            Content::Windows(list) => Some(list.index),
+            _ => None,
+        }
+    }
     pub fn more(&self) -> bool {
-        self.arrow.is_some()
+        self.arrow.is_some() && self.picker_index().is_none()
     }
     pub fn stale_apps(&self, dock: &apps::Apps, visible: std::ops::Range<usize>) -> bool {
+        if let Content::Windows(w) = &self.content {
+            return w.stale(dock, visible);
+        }
         matches!(&self.content,Content::Start(list) if list.overflow && !list.matches_hidden(dock,visible))
     }
     pub fn context_open(&self) -> bool {
@@ -86,6 +96,10 @@ impl Panel {
         }
         match &self.content {
             Content::Opacity { .. } => None,
+            Content::Windows(list) => {
+                let row = (y / self.cell) as usize;
+                (row < list.rows()).then_some(list.top + row)
+            }
             Content::Tray(items) => {
                 let i = ((y / self.cell) * self.cols + x / self.cell) as usize;
                 (i < items.len()).then_some(i)
@@ -181,6 +195,46 @@ impl Panel {
                     &rounded((2 * d) as f32 + x - r, y - r, r * 2., r * 2., r),
                     color(self.palette.ink, 255),
                 );
+            }
+            Content::Windows(list) => {
+                let active = GetForegroundWindow();
+                for row in 0..list.rows() {
+                    let i = list.top + row;
+                    let item = &list.windows[i];
+                    let y = d + row as i32 * c;
+                    if self.hover == Some(i) {
+                        highlight(&mut p, self.palette.ink, d, y, w - 2 * d, c);
+                    }
+                    if item.hwnd == active {
+                        fill(
+                            &mut p,
+                            &rounded(
+                                d as _,
+                                (y + c / 4) as _,
+                                (d / 4).max(3) as _,
+                                (c / 2) as _,
+                                2.,
+                            ),
+                            color(self.palette.ink, 224),
+                        );
+                    }
+                    if let Some(img) = &list.icon {
+                        icon(&mut p, img, d + c / 2, y + c / 2, c * 3 / 5);
+                    }
+                    labels.push((item.title.clone(), d + c, y, w - d * 2, y + c));
+                }
+                if list.windows.len() > list.rows() {
+                    let track = c * list.rows() as i32;
+                    let thumb = (track * list.rows() as i32 / list.windows.len() as i32).max(12);
+                    let y = d
+                        + (track - thumb) * list.top as i32
+                            / (list.windows.len() - list.rows()) as i32;
+                    fill(
+                        &mut p,
+                        &rounded((w - d / 2 - 2) as _, y as _, 3., thumb as _, 1.5),
+                        color(self.palette.ink, 135),
+                    );
+                }
             }
             Content::Tray(items) => {
                 for (i, item) in items.iter().enumerate() {
@@ -443,7 +497,7 @@ impl State {
         self.open_panel(h, content);
     }
     pub unsafe fn toggle_more(&mut self, h: HWND) {
-        let same = self.panel.as_ref().is_some_and(|p| p.arrow.is_some());
+        let same = self.panel.as_ref().is_some_and(Panel::more);
         self.close_panel(h);
         if !same {
             let apps = launcher::Launcher::more(&self.apps, self.visible_apps());
@@ -464,15 +518,19 @@ impl State {
             },
         );
     }
+    pub unsafe fn show_picker(&mut self, h: HWND, picker: window_picker::Picker) {
+        self.open_panel(h, Content::Windows(picker));
+    }
     unsafe fn open_panel(&mut self, h: HWND, content: Content) {
         self.tip.cancel(h);
         let tray = matches!(content, Content::Tray(_));
         let more = matches!(&content,Content::Start(apps) if apps.overflow);
+        let picker = matches!(&content, Content::Windows(_));
         let buttons: Vec<_> = commands::COMMANDS
             .iter()
             .copied()
             .enumerate()
-            .filter_map(|(i, c)| (!more && self.settings.commands[i]).then_some(c))
+            .filter_map(|(i, c)| (!more && !picker && self.settings.commands[i]).then_some(c))
             .collect();
         let mut r = RECT::default();
         GetWindowRect(h, &mut r);
@@ -487,6 +545,15 @@ impl State {
                 (cols, rows, cols * cell + 2 * pad)
             }
             Content::Opacity { .. } => (1, 2, 265 * scale / 96),
+            Content::Windows(list) => {
+                let rows = list.rows() as i32;
+                cell = (36 * scale / 96).min((r.top - 3 * pad) / rows).max(20);
+                (
+                    1,
+                    rows,
+                    (336 * scale / 96).min(GetSystemMetrics(SM_CXSCREEN)),
+                )
+            }
             Content::Start(apps) if more => {
                 let rows = apps.rows() as i32;
                 cell = cell.min((r.top - 3 * pad) / rows).max(20);
@@ -502,8 +569,16 @@ impl State {
                 (1, rows, 352 * scale / 96)
             }
         };
-        let height = rows * cell + (if more { pad * 2 / 3 } else { cell / 2 }) + pad * 2;
-        let center = if matches!(content, Content::Opacity { .. }) {
+        let height = rows * cell
+            + (if more || picker {
+                pad * 2 / 3
+            } else {
+                cell / 2
+            })
+            + pad * 2;
+        let center = if let Content::Windows(list) = &content {
+            list.center
+        } else if matches!(content, Content::Opacity { .. }) {
             (r.left + r.right) / 2
         } else if more {
             r.left
@@ -522,12 +597,17 @@ impl State {
             return;
         };
         let hwnd = CreateWindowExW(
-            WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
+            WS_EX_LAYERED
+                | WS_EX_TOOLWINDOW
+                | WS_EX_TOPMOST
+                | if picker { WS_EX_NOACTIVATE } else { 0 },
             w!("Boom.Dock.Panel"),
             if matches!(content, Content::Opacity { .. }) {
                 w!("Boom Opacity")
             } else if more {
                 w!("Boom More Apps")
+            } else if picker {
+                w!("Boom Window Picker")
             } else if tray {
                 w!("Boom Notifications")
             } else {
@@ -547,11 +627,11 @@ impl State {
             return;
         }
         let mut panel = Panel {
-            arrow: more.then_some(center - x),
+            arrow: (more || picker).then_some(center - x),
             buttons,
             power: false,
             pressed: None,
-            watch: if tray || more {
+            watch: if tray || more || picker {
                 dismiss::Watch::start(hwnd)
             } else {
                 None
@@ -572,9 +652,14 @@ impl State {
         panel.paint();
         self.panel = Some(panel);
         self.expanded = tray;
-        ShowWindow(hwnd, SW_SHOW);
-        SetForegroundWindow(hwnd);
-        SetFocus(hwnd);
+        if picker {
+            ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            SetTimer(hwnd, window_picker::TIMER, 60, None);
+        } else {
+            ShowWindow(hwnd, SW_SHOW);
+            SetForegroundWindow(hwnd);
+            SetFocus(hwnd);
+        }
         PostMessageW(h, draw::REDRAW, 0, 0);
     }
     unsafe fn show_system_tray(&mut self, h: HWND) {
@@ -588,6 +673,33 @@ impl State {
     unsafe fn panel_event(&mut self, h: HWND, m: u32, p: usize, l: isize) -> Option<isize> {
         let owner = WINDOW.load(Ordering::Relaxed) as HWND;
         let panel = self.panel.as_mut().filter(|v| v.hwnd == h)?;
+        if let Content::Windows(list) = &mut panel.content {
+            match m {
+                WM_MOUSEACTIVATE => return Some(MA_NOACTIVATE as _),
+                WM_TIMER if p == window_picker::TIMER => {
+                    let mut pt = POINT::default();
+                    let mut r = RECT::default();
+                    let inside = GetCursorPos(&mut pt) != 0
+                        && GetWindowRect(h, &mut r) != 0
+                        && (PtInRect(&r, pt) != 0
+                            || (GetWindowRect(owner, &mut r) != 0
+                                && PtInRect(&r, pt) != 0
+                                && (pt.x - list.center).abs() <= self.unit / 2));
+                    if list.expired(inside, std::time::Instant::now()) {
+                        self.close_panel(owner);
+                    }
+                    return Some(0);
+                }
+                WM_MOUSEWHEEL => {
+                    list.scroll(-((p >> 16) as i16).signum() as isize);
+                    panel.hover = None;
+                    panel.pressed = None;
+                    panel.paint();
+                    return Some(0);
+                }
+                _ => {}
+            }
+        }
         if m == WM_INPUT {
             if panel.watch.as_mut().is_some_and(|w| w.outside(h, owner, l)) {
                 PostMessageW(owner, CLOSE, h as usize, 0);
@@ -772,6 +884,17 @@ impl State {
             WM_LBUTTONUP | WM_RBUTTONUP | WM_LBUTTONDBLCLK => {
                 let Some(i) = hit else { return Some(0) };
                 match &panel.content {
+                    Content::Windows(list)
+                        if m == WM_LBUTTONUP && panel.pressed.take() == Some(i) =>
+                    {
+                        let target = list.windows.get(i).filter(|w| w.valid()).map(|w| w.hwnd);
+                        let path = list.path.clone();
+                        self.close_panel(owner);
+                        if let Some(window) = target {
+                            activation::activate(owner, window, &path, self.english);
+                        }
+                        return Some(0);
+                    }
                     Content::Start(_) if i >= BUTTON && m == WM_LBUTTONUP => {
                         if panel.pressed.take() != hit {
                             return Some(0);

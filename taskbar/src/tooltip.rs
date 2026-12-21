@@ -174,6 +174,14 @@ impl State {
         let u = self.unit;
         let base = draw::margin(u) + u / 4;
         let center = r.left + base + (pt.x - base) / u * u + u / 2;
+        if self.hover >= 2 {
+            if let Some(picker) =
+                window_picker::Picker::new(&self.apps, (self.hover - 2) as usize, center, &text)
+            {
+                self.show_picker(h, picker);
+                return;
+            }
+        }
         self.tip.show(h, &text, center, r.top, self.palette);
     }
 }

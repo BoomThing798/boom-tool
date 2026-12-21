@@ -50,17 +50,8 @@ impl State {
         let name = tooltip::display_name(&path, en);
         let mut windows = Vec::new();
         if let Some(group) = self.apps.groups.get(&path) {
-            for &hwnd in group {
-                let mut pid = 0;
-                if GetWindowThreadProcessId(hwnd, &mut pid) == 0 {
-                    continue;
-                }
-                let mut buf = [0u16; 256];
-                let n = GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as _);
-                let mut title = String::from_utf16_lossy(&buf[..n.max(0) as usize]);
-                if title.is_empty() {
-                    title.clone_from(&name);
-                }
+            for entry in window_picker::entries(group, &name) {
+                let mut title = entry.title;
                 if title.chars().count() > 48 {
                     title = title.chars().take(47).collect();
                     title.push('…');
@@ -71,7 +62,7 @@ impl State {
                     FIRST_WINDOW + windows.len(),
                     literal(&title).as_ptr(),
                 );
-                windows.push((hwnd, pid));
+                windows.push((entry.hwnd, entry.pid));
             }
         }
         if !windows.is_empty() {
